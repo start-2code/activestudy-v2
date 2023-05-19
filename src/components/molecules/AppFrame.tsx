@@ -9,7 +9,7 @@ export default function AppFrame({ children }: Props) {
     <Box sx={{ display: 'flex' }}>
       <AppBar position="fixed">
         <Toolbar>
-          <div>Learning tool</div>
+          <div>Active Study</div>
         </Toolbar>
       </AppBar>
 
