@@ -1,10 +1,11 @@
 {
-  "name": "learning-tool",
+  "name": "activestudy",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "start": "react-scripts start",
-    "build": "react-scripts build"
+    "build": "react-scripts build",
+    "start-server": ""
   },
   "dependencies": {
     "@emotion/react": "^11.11.0",
@@ -18,7 +19,9 @@
     "@types/node": "^16.18.31",
     "@types/react": "^18.2.6",
     "@types/react-dom": "^18.2.4",
+    "dotenv": "^16.0.3",
     "dotenv-cli": "^7.2.1",
+    "express": "^4.18.2",
     "lodash": "^4.17.21",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
@@ -46,7 +49,8 @@
     "eslint-plugin-simple-import-sort": "^10.0.0",
     "husky": "^8.0.3",
     "lint-staged": "^13.2.2",
-    "prettier": "^2.8.8"
+    "prettier": "^2.8.8",
+    "ts-node": "^10.9.1"
   },
   "husky": {
     "hooks": {
