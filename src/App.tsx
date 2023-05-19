@@ -1,25 +1,21 @@
 import React from 'react';
-import logo from './logo.svg';
-import './App.css';
+import { Route, Routes } from 'react-router-dom';
+
+import AppFrame from './components/molecules/AppFrame';
+import ErrorPage from './components/pages/ErrorPage';
+import routes from './routes';
+
+const defaultPage = <ErrorPage />;
 
 function App() {
   return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.tsx</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+    <AppFrame>
+      <Routes>
+        {routes.map(({ path, element = defaultPage, errorElement = defaultPage }) => (
+          <Route key={path} path={path} element={element} errorElement={errorElement} />
+        ))}
+      </Routes>
+    </AppFrame>
   );
 }
 
