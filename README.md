@@ -8,7 +8,19 @@ Make sure you have [Node.js](https://nodejs.org/en/download) installed by runnin
 node -v
 ```
 
-Clone the repo, enter the directory and install npm packages
+Install GraphicsMagick and ImageMagick. For Windows, follow the instructions on downloads pages:
+
+- [GraphicsMagick downloads](http://www.graphicsmagick.org/download.html)
+- [ImageMagick downloads](https://imagemagick.org/script/download.php)
+
+For macOS, you can use either dowload pages or Homebrew package manager:
+
+```
+brew install imagemagick
+brew install graphicsmagick
+```
+
+Next, clone the repo, enter the directory and install npm packages
 
 ```
 git clone git@github.com:start-2code/activestudy.git

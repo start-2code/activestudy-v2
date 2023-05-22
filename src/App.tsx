@@ -1,3 +1,4 @@
+import { Container } from '@mui/material';
 import React from 'react';
 import { Route, Routes } from 'react-router-dom';
 
@@ -10,11 +11,13 @@ const defaultPage = <ErrorPage />;
 function App() {
   return (
     <AppFrame>
-      <Routes>
-        {routes.map(({ path, element = defaultPage, errorElement = defaultPage }) => (
-          <Route key={path} path={path} element={element} errorElement={errorElement} />
-        ))}
-      </Routes>
+      <Container>
+        <Routes>
+          {routes.map(({ path, element = defaultPage, errorElement = defaultPage }) => (
+            <Route key={path} path={path} element={element} errorElement={errorElement} />
+          ))}
+        </Routes>
+      </Container>
     </AppFrame>
   );
 }
