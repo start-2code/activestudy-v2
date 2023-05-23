@@ -20,7 +20,7 @@ const getRandomSalt = () => (Math.random() + 1).toString(36).substring(7);
 
 app.use(fileUpload());
 app.use(express.static('build'));
-app.use(express.static('server/uploads'));
+app.use('/uploads', express.static('server/uploads'));
 
 app.post('/api/convert-pdf', async (req: any, res) => {
   const file = req.files.file;
@@ -59,15 +59,32 @@ app.post('/api/convert-pdf', async (req: any, res) => {
   if (convert?.bulk) {
     await convert.bulk(-1);
 
-    const filenames = fs.readdirSync(imagesUploadsDir);
+    // const filenames = fs
+    //   .readdirSync(imagesUploadsDir)
+    //   .map((filename) => path.join('uploads', randomDir, 'images', filename));
 
     res.json({
       success: true,
-      images: filenames.map((filename) => `${path.join(randomDir, 'images')}/${filename}`),
+      data: `/${path.join('uploads', randomDir)}`,
     });
   } else {
     res.status(400).json({ success: false });
   }
+});
+
+app.get('/api/uploads', async (req, res) => {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+  const uploads = fs.readdirSync(UPLOADS_DIR).map((dirName) => {
+    return {
+      dir: path.join('uploads', dirName),
+      files: fs
+        .readdirSync(path.join(UPLOADS_DIR, dirName, 'images'))
+        .map((innerImage) => `/${path.join('uploads', dirName, 'images', innerImage)}`),
+    };
+  });
+
+  res.json({ success: true, data: uploads });
 });
 
 app.listen(port, () => {

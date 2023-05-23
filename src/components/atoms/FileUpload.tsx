@@ -5,20 +5,13 @@ import React, { useEffect, useState } from 'react';
 import { FileUploader } from 'react-drag-drop-files';
 
 interface Props {
-  onChange?: (file: File) => void;
-  onImagesReady?: (images: string[]) => void;
+  onImagesReady?: (url: string) => void;
 }
 
 const fileTypes = ['PDF'];
 
-export default function FileUpload({ onChange, onImagesReady }: Props) {
+export default function FileUpload({ onImagesReady }: Props) {
   const [file, setFile] = useState<null | File>(null);
-
-  useEffect(() => {
-    if (file && onChange) {
-      onChange(file);
-    }
-  }, [file]);
 
   const uploadFile = () => {
     if (!file) {
@@ -33,9 +26,10 @@ export default function FileUpload({ onChange, onImagesReady }: Props) {
       body: formData,
     })
       .then((res) => res.json())
-      .then(({ images }) => {
-        if (images && onImagesReady) {
-          onImagesReady(images);
+      .then(({ data: url }) => {
+        if (url && onImagesReady) {
+          onImagesReady(url);
+          setFile(null);
         }
       })
       .catch((err) => console.error(err));

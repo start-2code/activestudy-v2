@@ -1,4 +1,4 @@
-import { AppBar, Box, Toolbar } from '@mui/material';
+import { AppBar, Box, Container, Toolbar } from '@mui/material';
 
 interface Props {
   children?: any;
@@ -9,13 +9,16 @@ export default function AppFrame({ children }: Props) {
     <Box sx={{ display: 'flex' }}>
       <AppBar position="fixed">
         <Toolbar>
-          <div>Active Study</div>
+          <Container>
+            <div>Active Study</div>
+          </Container>
         </Toolbar>
       </AppBar>
 
       <Box component="main" sx={{ flexGrow: 1, bgcolor: 'background.default', p: 3 }}>
         <Toolbar />
-        {children}
+
+        <Container>{children}</Container>
       </Box>
     </Box>
   );

@@ -11,13 +11,11 @@ const defaultPage = <ErrorPage />;
 function App() {
   return (
     <AppFrame>
-      <Container>
-        <Routes>
-          {routes.map(({ path, element = defaultPage, errorElement = defaultPage }) => (
-            <Route key={path} path={path} element={element} errorElement={errorElement} />
-          ))}
-        </Routes>
-      </Container>
+      <Routes>
+        {routes.map(({ path, element = defaultPage, errorElement = defaultPage }) => (
+          <Route key={path} path={path} element={element} errorElement={errorElement} />
+        ))}
+      </Routes>
     </AppFrame>
   );
 }
