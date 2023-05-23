@@ -1,4 +1,6 @@
-import { AppBar, Box, Container, Toolbar } from '@mui/material';
+import HomeIcon from '@mui/icons-material/Home';
+import { AppBar, Box, Container, IconButton, Toolbar } from '@mui/material';
+import { NavLink } from 'react-router-dom';
 
 interface Props {
   children?: any;
@@ -9,8 +11,21 @@ export default function AppFrame({ children }: Props) {
     <Box sx={{ display: 'flex' }}>
       <AppBar position="fixed">
         <Toolbar>
-          <Container>
-            <div>Active Study</div>
+          <Container
+            sx={{
+              display: 'flex',
+              alignContent: 'start',
+              gap: 2,
+              alignItems: 'center',
+            }}
+          >
+            <NavLink to={'/'}>
+              <IconButton sx={{ color: 'white' }}>
+                <HomeIcon />
+              </IconButton>
+            </NavLink>
+
+            <h3>Active Study</h3>
           </Container>
         </Toolbar>
       </AppBar>

@@ -6,13 +6,14 @@ interface CallOpts extends Record<string, any> {
 
 interface Opts extends RequestInit {
   callOnInit?: boolean;
+  onFetch?: (data: any) => void;
 }
 
 const defaultOpts = {};
 
 export default function useEndpoint<DataType = any>(
   url: string = '',
-  { callOnInit = false, ...opts }: Opts = defaultOpts
+  { callOnInit = false, onFetch, ...opts }: Opts = defaultOpts
 ) {
   const [respData, setRespData] = useState<DataType | null>(null);
   const [error, setError] = useState<Error | string | null>(null);
@@ -54,6 +55,8 @@ export default function useEndpoint<DataType = any>(
         .then((data) => {
           setRespData(data);
           setIsLoading(false);
+
+          onFetch && onFetch(data);
 
           return data;
         })
