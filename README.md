@@ -8,17 +8,24 @@ Make sure you have [Node.js](https://nodejs.org/en/download) installed by runnin
 node -v
 ```
 
-Install GraphicsMagick and ImageMagick. For Windows, follow the instructions on downloads pages:
+Install GraphicsMagick, ImageMagick and (optional) Ghostscript Fonts.
+
+For Windows, follow the instructions on downloads pages:
 
 - [GraphicsMagick downloads](http://www.graphicsmagick.org/download.html)
 - [ImageMagick downloads](https://imagemagick.org/script/download.php)
+- [Ghostscript Fonts package](https://sourceforge.net/projects/ghostscript/)
 
-For macOS, you can use either dowload pages or Homebrew package manager:
+For Windows, when you install Ghostscript Fonts, unpack them and put into `C:\Program Files\gs\fonts` or `C:Program Files\gs\gs9.27\fonts`
+
+For macOS, you can use either download pages or Homebrew package manager:
 
 ```
 brew install imagemagick
 brew install graphicsmagick
 ```
+
+Ghostscript Fonts installation is not required for macOS.
 
 Next, clone the repo, enter the directory and install npm packages
 

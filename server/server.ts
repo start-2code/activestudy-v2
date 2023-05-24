@@ -23,6 +23,8 @@ app.use(express.static('build'));
 app.use('/uploads', express.static('server/uploads'));
 
 app.post('/api/convert-pdf', async (req: any, res) => {
+  console.log(`>>>> POST /api/convert-pdf`);
+
   const file = req.files.file;
 
   const timestamp = Date.now();
@@ -31,10 +33,13 @@ app.post('/api/convert-pdf', async (req: any, res) => {
 
   const currentUploadsDir = path.join(UPLOADS_DIR, randomDir);
 
+  console.log(`>>>> Create uploads dir with random sub-dir`);
+  console.log(`>>>> currentUploadsDir: `, currentUploadsDir);
   fs.mkdirSync(currentUploadsDir, { recursive: true });
 
   const fileUploadPath = path.join(currentUploadsDir, file.name);
 
+  console.log(`>>>> Move uploaded file to uploads dir`);
   await new Promise((resolve, reject) => {
     file.mv(fileUploadPath, function (err: any) {
       if (err) {
@@ -46,33 +51,38 @@ app.post('/api/convert-pdf', async (req: any, res) => {
     });
   });
 
+  console.log(`>>>> Create dir for images`);
   const imagesUploadsDir = path.join(UPLOADS_DIR, randomDir, 'images');
   fs.mkdirSync(imagesUploadsDir, { recursive: true });
 
+  console.log(`>>>> Before call fromPath`);
   const convert = fromPath(fileUploadPath, {
     width: Math.round(2550 * 0.5),
     height: Math.round(3300 * 0.5),
     density: Math.round(330 * 0.75),
     savePath: imagesUploadsDir,
   });
+  console.log(`>>>> After call fromPath`);
 
   if (convert?.bulk) {
+    console.log(`>>>> Before call convert.bulk`);
     await convert.bulk(-1);
+    console.log(`>>>> After call convert.bulk`);
 
-    // const filenames = fs
-    //   .readdirSync(imagesUploadsDir)
-    //   .map((filename) => path.join('uploads', randomDir, 'images', filename));
-
+    console.log(`>>>> Success, return new path`, `/${path.join('uploads', randomDir)}`);
     res.json({
       success: true,
       data: `/${path.join('uploads', randomDir)}`,
     });
   } else {
+    console.log(`>>>> Fail, throw 400 error`);
     res.status(400).json({ success: false });
   }
 });
 
 app.get('/api/uploads', async (req, res) => {
+  console.log(`>>>> GET /api/uploads`);
+
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
   const uploads = fs.readdirSync(UPLOADS_DIR).map((dirName) => {
