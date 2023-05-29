@@ -1,14 +1,69 @@
-import { Checkbox } from '@mui/material';
+import { Box, Checkbox, FormGroup } from '@mui/material';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
+import clsx from 'clsx';
 import React, { useEffect } from 'react';
 import Draggable from 'react-draggable';
+
+export const radioTemplate = (value = '') => ({
+  type: 'FormControlLabel',
+  props: {
+    value,
+    control: {
+      type: 'Radio',
+    },
+  },
+});
+
+export const checkboxTemplate = (value = '') => ({
+  type: 'FormControlLabel',
+  props: {
+    value,
+    control: {
+      type: 'Checkbox',
+    },
+  },
+});
+
+export const draggableRadioGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 50 }) => ({
+  type: 'Draggable',
+  props: {
+    position: { x, y },
+    children: {
+      type: 'RadioGroup',
+      props: {
+        row: false,
+        name: `test-${Math.random()}`,
+        children: [radioTemplate('A'), radioTemplate('B'), radioTemplate('C')],
+        sx: { p: 1 },
+      },
+    },
+  },
+});
+
+export const draggableCheckboxGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 50 }) => ({
+  type: 'Draggable',
+  props: {
+    position: { x, y },
+    children: {
+      type: 'FormGroup',
+      props: {
+        row: false,
+        name: `test-${Math.random()}`,
+        children: [checkboxTemplate('A'), checkboxTemplate('B'), checkboxTemplate('C')],
+        sx: { p: 1 },
+      },
+    },
+  },
+});
 
 const Control = ({ control, ...props }: { control: any }) => {
   switch (control?.type) {
     case 'Radio':
       return <Radio {...props} />;
+    case 'Checkbox':
+      return <Checkbox {...props} />;
     default:
       return <div {...props} />;
   }
@@ -28,12 +83,12 @@ export const getComponentMapping = ({
       setCoords && setCoords(propIndex, { x, y });
     };
 
-    const onStart = () => {
+    const onMouseOver = () => {
       setSelectedComponentIndex && setSelectedComponentIndex(propIndex);
     };
 
     return (
-      <Draggable key={propKey} onStart={onStart} onStop={onStop} {...props}>
+      <Draggable key={propKey} onStop={onStop} {...props}>
         <div
           style={{
             position: 'absolute',
@@ -41,16 +96,27 @@ export const getComponentMapping = ({
             top: 0,
             ...(selectedComponentIndex === propIndex ? { border: '2px dashed green' } : { padding: '2px' }),
           }}
+          onMouseOver={onMouseOver}
         >
           {children}
         </div>
       </Draggable>
     );
   },
-  RadioGroup: ({ propKey, propIndex, _type, ...props }: any) => <RadioGroup key={propKey} {...props} />,
+  RadioGroup: ({ propKey, propIndex, _type, row, className, ...props }: any) => {
+    return (
+      <RadioGroup key={propKey} row={row} className={clsx(className, row ? 'Group-row' : 'Group-column')} {...props} />
+    );
+  },
+  FormGroup: ({ propKey, propIndex, _type, row, className, ...props }: any) => {
+    return (
+      <FormGroup key={propKey} row={row} className={clsx(className, row ? 'Group-row' : 'Group-column')} {...props} />
+    );
+  },
   FormControlLabel: ({ propKey, propIndex, _type, control, ...props }: any) => (
-    <FormControlLabel key={propKey} {...props} control={<Control control={control} />} />
+    <FormControlLabel key={propKey} {...props} label={props.value} control={<Control control={control} />} />
   ),
-  Radio: ({ propKey, propIndex, _type, ...props }: any) => <Radio key={propKey} {...props} />,
-  Checkbox: ({ propKey, propIndex, _type, ...props }: any) => <Checkbox key={propKey} {...props} />,
+  Radio: ({ propKey, propIndex, _type, ...props }: any) => <Radio key={propKey} {...props} label={props.value} />,
+  Checkbox: ({ propKey, propIndex, _type, ...props }: any) => <Checkbox key={propKey} {...props} label={props.value} />,
+  Box: ({ propKey, propIndex, _type, ...props }: any) => <Box key={propKey} {...props} />,
 });

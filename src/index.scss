@@ -26,3 +26,9 @@ a:focus {
   text-decoration: none;
   color: inherit;
 }
+
+.Group-column {
+  .MuiFormControlLabel-root {
+    margin-right: 0;
+  }
+}

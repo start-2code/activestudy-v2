@@ -1,26 +1,34 @@
+import AddIcon from '@mui/icons-material/Add';
+import RemoveIcon from '@mui/icons-material/Remove';
 import {
+  Box,
   CardActionArea,
+  Checkbox,
   Divider,
   FormControlLabel,
+  FormGroup,
   MenuItem,
   Radio,
   RadioGroup,
-  Select,
-  TextField,
   Typography,
   useTheme,
 } from '@mui/material';
 import Card from '@mui/material/Card';
+import IconButton from '@mui/material/IconButton';
 import Grid from '@mui/material/Unstable_Grid2';
-import merge from 'lodash/merge';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import ReactFromJSON from 'react-from-json';
 import { useParams } from 'react-router-dom';
 
 import useEndpoint from '../../hooks/useEndpoint';
+import useToolbarElemProps from '../../hooks/useToolbarElemProps';
 import { UploadsResponseData } from '../../types';
 import { templateIdToDateString } from '../../utils/primitives';
-import { getComponentMapping } from '../../utils/reactFromJSON.utils';
+import {
+  draggableCheckboxGroupTemplate,
+  draggableRadioGroupTemplate,
+  getComponentMapping,
+} from '../../utils/reactFromJSON.utils';
 import AppTextField from '../atoms/AppTextField';
 import ProgressLinear from '../atoms/ProgressLinear';
 
@@ -29,56 +37,22 @@ function getSlides(id: string, data: UploadsResponseData | null) {
   return uploads?.find(({ dir }) => dir.includes(id))?.files || [];
 }
 
-// <Draggable defaultPosition={{ x: 100, y: 100 }}>
-//   <RadioGroup row name="row-radio-buttons-group" sx={{ position: 'absolute', left: 0, top: 0 }}>
-//     <FormControlLabel value="female" control={<Radio />} label="Female" />
-//     <FormControlLabel value="male" control={<Radio />} label="Male" />
-//   </RadioGroup>
-// </Draggable>
-
-const radioTemplate = (value = '') => ({
-  type: 'FormControlLabel',
-  props: {
-    value,
-    control: {
-      type: 'Radio',
-    },
-    label: value,
-  },
-});
-
-const draggableRadioGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 50 }) => ({
-  type: 'Draggable',
-  props: {
-    position: { x, y },
-    children: {
-      type: 'RadioGroup',
-      props: {
-        row: true,
-        name: `test-${Math.random()}`,
-        children: [radioTemplate('A'), radioTemplate('B'), radioTemplate('C')],
-      },
-    },
-  },
-});
-
-const defaultComponents: Record<string, any>[] = [
-  // draggableRadioGroupTemplate({ x: 150, y: 350 }),
-  // draggableRadioGroupTemplate({ x: 250, y: 450 }),
-];
-
-const mergeInArrayElement = (arr: any[], index: number, patch: Record<string, any>) => {
-  return arr.map((item, i: number) => (i === index ? merge(item, patch) : item));
-};
+const defaultComponents: Record<string, any>[] = [];
 
 export default function TemplatePage() {
   const { id = '' } = useParams();
   const theme = useTheme();
   const [selectedSlide, setSelectedSlide] = useState<string>('');
-  const [components, setComponents] = useState<Record<string, any>[]>(defaultComponents);
-  const patchComponents = useCallback((index: number, patch: Record<string, any>) => {
-    setComponents((prevComponents) => mergeInArrayElement(prevComponents, index, patch));
-  }, []);
+
+  const {
+    value: components,
+    setValue: setComponents,
+    patchValue: patchComponents,
+    addToArray,
+    removeFromArray,
+    getToolbarElemProps,
+  } = useToolbarElemProps(defaultComponents);
+
   const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
 
   const componentMapping = useMemo(() => {
@@ -86,11 +60,7 @@ export default function TemplatePage() {
       selectedComponentIndex,
       setSelectedComponentIndex,
       setCoords: (index, { x, y }) => {
-        patchComponents(index, {
-          props: {
-            position: { x, y },
-          },
-        });
+        patchComponents([index, 'props', 'position'], { x, y });
       },
     });
   }, [patchComponents, selectedComponentIndex]);
@@ -104,6 +74,12 @@ export default function TemplatePage() {
     },
   });
   const slides = getSlides(id, data);
+
+  useEffect(() => {
+    // console.clear();
+    // console.log(`components: `, JSON.stringify(components, null, 2));
+    console.log(`components.length: `, components.length);
+  }, [components]);
 
   return (
     <Grid container spacing={2}>
@@ -137,23 +113,41 @@ export default function TemplatePage() {
       </Grid>
 
       <Grid xs={8} gap={2} display="flex" flexDirection="column">
-        <div>
-          <Card sx={{ display: 'inline-block' }}>
-            <CardActionArea
-              sx={{ p: 1 }}
-              onClick={() => {
-                const elem = draggableRadioGroupTemplate({ x: 10, y: 10 });
+        <Box display="flex" flexDirection="row" gap={2}>
+          <Card
+            sx={{ display: 'inline-block' }}
+            onClick={(event: any) => {
+              setComponents((prevComponents) => [...prevComponents, draggableRadioGroupTemplate({ x: 10, y: 10 })]);
+              setSelectedComponentIndex(components.length);
 
-                setComponents((prevComponents) => [...prevComponents, elem]);
-                setSelectedComponentIndex(components.length);
-              }}
-            >
-              <RadioGroup name="example-name">
-                <FormControlLabel control={<Radio readOnly />} label="A" />
+              event.stopPropagation();
+              event.preventDefault();
+            }}
+          >
+            <CardActionArea sx={{ p: 1 }}>
+              <RadioGroup>
+                <FormControlLabel control={<Radio readOnly checked={true} />} label="Radio" />
               </RadioGroup>
             </CardActionArea>
           </Card>
-        </div>
+
+          <Card
+            sx={{ display: 'inline-block' }}
+            onClick={(event: any) => {
+              setComponents((prevComponents) => [...prevComponents, draggableCheckboxGroupTemplate({ x: 10, y: 10 })]);
+              setSelectedComponentIndex(components.length);
+
+              event.stopPropagation();
+              event.preventDefault();
+            }}
+          >
+            <CardActionArea sx={{ p: 1 }}>
+              <FormGroup>
+                <FormControlLabel control={<Checkbox checked={true} readOnly />} label="Checkbox" />
+              </FormGroup>
+            </CardActionArea>
+          </Card>
+        </Box>
 
         {selectedSlide && (
           <Card sx={{ position: 'relative' }}>
@@ -170,88 +164,24 @@ export default function TemplatePage() {
             <AppTextField
               label="x"
               type="number"
-              value={components?.[selectedComponentIndex]?.props?.position?.x}
-              onChange={(event) => {
-                patchComponents(selectedComponentIndex, {
-                  props: {
-                    position: { x: parseInt(event?.target?.value) },
-                  },
-                });
-              }}
+              {...getToolbarElemProps([selectedComponentIndex, 'props', 'position', 'x'], parseInt)}
             />
             <AppTextField
               label="y"
               type="number"
-              value={components?.[selectedComponentIndex]?.props?.position?.y}
-              onChange={(event) => {
-                patchComponents(selectedComponentIndex, {
-                  props: {
-                    position: { y: parseInt(event?.target?.value) },
-                  },
-                });
-              }}
+              {...getToolbarElemProps([selectedComponentIndex, 'props', 'position', 'y'], parseInt)}
             />
 
             <Divider />
 
             <AppTextField
-              label="Quantity"
-              type="number"
-              value={components?.[selectedComponentIndex]?.props?.children?.props?.children.length}
-              disabled={true}
-              // onChange={(event) => {
-              //   const nextQuantity = Math.min(10, parseInt(event.target.value));
-              //   const elems = components?.[selectedComponentIndex]?.props?.children?.props?.children;
-              //
-              //
-              //   if (nextQuantity > elems.length) {
-              //     patchComponents(selectedComponentIndex, {
-              //       props: {
-              //         children: {
-              //           props: {
-              //             children: [
-              //               ...elems,
-              //               ...Array.from({ length: nextQuantity - elems.length }).map(() => radioTemplate('')),
-              //             ],
-              //           },
-              //         },
-              //       },
-              //     });
-              //   } else if (nextQuantity < elems.length) {
-              //     patchComponents(selectedComponentIndex, {
-              //       props: {
-              //         children: {
-              //           props: {
-              //             children: [...elems.slice(0, nextQuantity)],
-              //           },
-              //         },
-              //       },
-              //     });
-              //   }
-              // }}
-            />
-
-            <TextField
               select
               label="Orientation"
-              variant="outlined"
-              size="small"
-              value={components?.[selectedComponentIndex]?.props?.children?.props?.row ? 1 : 0}
-              onChange={(event) => {
-                patchComponents(selectedComponentIndex, {
-                  props: {
-                    children: {
-                      props: {
-                        row: !!event.target.value,
-                      },
-                    },
-                  },
-                });
-              }}
+              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'row'], Boolean)}
             >
-              <MenuItem value={1}>Row</MenuItem>
-              <MenuItem value={0}>Column</MenuItem>
-            </TextField>
+              <MenuItem value={true as any}>Row</MenuItem>
+              <MenuItem value={false as any}>Column</MenuItem>
+            </AppTextField>
 
             <Divider />
 
@@ -259,29 +189,40 @@ export default function TemplatePage() {
 
             {components?.[selectedComponentIndex]?.props?.children?.props?.children?.map(
               (elem: Record<string, any>, i: number) => (
-                <AppTextField
-                  value={elem?.props?.value}
-                  onChange={(event) => {
-                    patchComponents(selectedComponentIndex, {
-                      props: {
-                        children: {
-                          props: {
-                            children: mergeInArrayElement(
-                              components?.[selectedComponentIndex]?.props?.children?.props?.children,
-                              i,
-                              {
-                                props: {
-                                  label: event.target.value,
-                                  value: event.target.value,
-                                },
-                              }
-                            ),
-                          },
-                        },
-                      },
-                    });
-                  }}
-                />
+                <Box display="flex" flexDirection="row" gap={1} alignItems="center" key={i}>
+                  <AppTextField
+                    {...getToolbarElemProps([
+                      selectedComponentIndex,
+                      'props',
+                      'children',
+                      'props',
+                      'children',
+                      i,
+                      'props',
+                      'value',
+                    ])}
+                  />
+
+                  <IconButton
+                    size="small"
+                    color="error"
+                    onClick={() => {
+                      removeFromArray([selectedComponentIndex, 'props', 'children', 'props', 'children'], i);
+                    }}
+                  >
+                    <RemoveIcon fontSize="small" />
+                  </IconButton>
+
+                  <IconButton
+                    size="small"
+                    color="success"
+                    onClick={() => {
+                      addToArray([selectedComponentIndex, 'props', 'children', 'props', 'children'], i);
+                    }}
+                  >
+                    <AddIcon fontSize="small" />
+                  </IconButton>
+                </Box>
               )
             )}
           </>
