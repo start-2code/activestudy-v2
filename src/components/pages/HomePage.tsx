@@ -1,19 +1,18 @@
-import { Divider } from '@mui/material';
-import Card from '@mui/material/Card';
+import { Alert, Divider } from '@mui/material';
 import Grid from '@mui/material/Unstable_Grid2';
-import dayjs from 'dayjs';
-import React, { useEffect, useState } from 'react';
-import { redirect, useNavigate } from 'react-router-dom';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import useEndpoint from '../../hooks/useEndpoint';
 import { UploadsResponseData } from '../../types';
 import { templateIdToDateString } from '../../utils/primitives';
+import ErrorOrLoading from '../atoms/ErrorOrLoading';
 import FileUpload from '../atoms/FileUpload';
 import ProgressLinear from '../atoms/ProgressLinear';
 import UploadsList from '../molecules/UploadsList';
 
 export default function HomePage() {
-  const { data, isLoading } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
+  const { data, error, isLoading } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
   const navigate = useNavigate();
 
   const uploads = data?.data;
@@ -41,7 +40,9 @@ export default function HomePage() {
 
       <Grid xs={12}>
         <h3>Uploads</h3>
-        {isLoading && <ProgressLinear />}
+
+        <ErrorOrLoading error={error} isLoading={isLoading} />
+
         {dirsList && <UploadsList list={dirsList} />}
       </Grid>
     </Grid>

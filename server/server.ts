@@ -25,7 +25,12 @@ app.use('/uploads', express.static('server/uploads'));
 app.post('/api/convert-pdf', async (req: any, res) => {
   console.log(`POST /api/convert-pdf`);
 
-  const file = req.files.file;
+  const file = req?.files?.file;
+
+  if (!file) {
+    res.status(400).json({ success: false, error: 'File not found in request data' });
+    return;
+  }
 
   const timestamp = Date.now();
 

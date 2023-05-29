@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 interface CallOpts extends Record<string, any> {
   url?: string;
+  data?: any;
 }
 
 interface Opts extends RequestInit {
@@ -20,18 +21,18 @@ export default function useEndpoint<DataType = any>(
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
   const call = useCallback(
-    async ({ url: finalUrl = url, ...data }: CallOpts = defaultOpts) => {
+    async ({ url: finalUrl = url, data }: CallOpts = defaultOpts) => {
       setIsLoading(true);
       setError(null);
 
       const finalOpts = {
         ...opts,
         headers: {
-          'Content-Type': 'application/json',
+          ...(data instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
           ...opts?.headers,
         },
         credentials: 'include' as RequestCredentials,
-        ...(Object.keys(data).length ? { body: JSON.stringify(data) } : {}),
+        ...(data ? { body: data instanceof FormData ? data : JSON.stringify(data) } : {}),
       };
 
       console.debug(`fetch('${finalUrl}', ${JSON.stringify(finalOpts, null, 2)})`);
@@ -45,11 +46,9 @@ export default function useEndpoint<DataType = any>(
           }
 
           throw new Error(
-            data?.error?.message || data?.error?.toString() || data
-              ? typeof data === 'string'
-                ? data
-                : JSON.stringify(data)
-              : 'Something went wrong'
+            data?.error?.message ||
+              data?.error?.toString() ||
+              (data ? (typeof data === 'string' ? data : JSON.stringify(data)) : 'Something went wrong')
           );
         })
         .then((data) => {

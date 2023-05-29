@@ -1,8 +1,10 @@
 import { Box, Typography } from '@mui/material';
 import Button from '@mui/material/Button';
-import Grid from '@mui/material/Unstable_Grid2';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { FileUploader } from 'react-drag-drop-files';
+
+import useEndpoint from '../../hooks/useEndpoint';
+import ErrorOrLoading from './ErrorOrLoading';
 
 interface Props {
   onImagesReady?: (url: string) => void;
@@ -13,6 +15,16 @@ const fileTypes = ['PDF'];
 export default function FileUpload({ onImagesReady }: Props) {
   const [file, setFile] = useState<null | File>(null);
 
+  const { call, error, isLoading } = useEndpoint('/api/convert-pdf', {
+    method: 'POST',
+    onFetch: ({ data: url }) => {
+      if (url && onImagesReady) {
+        onImagesReady(url);
+        setFile(null);
+      }
+    },
+  });
+
   const uploadFile = () => {
     if (!file) {
       return;
@@ -21,18 +33,7 @@ export default function FileUpload({ onImagesReady }: Props) {
     const formData = new FormData();
     formData.append('file', file);
 
-    fetch('/api/convert-pdf', {
-      method: 'POST',
-      body: formData,
-    })
-      .then((res) => res.json())
-      .then(({ data: url }) => {
-        if (url && onImagesReady) {
-          onImagesReady(url);
-          setFile(null);
-        }
-      })
-      .catch((err) => console.error(err));
+    call({ data: formData }).then();
   };
 
   return (
@@ -41,7 +42,9 @@ export default function FileUpload({ onImagesReady }: Props) {
 
       {file ? <Typography variant="body1">{file?.name}</Typography> : null}
 
-      <Button variant="contained" disableElevation disabled={!file} onClick={uploadFile}>
+      <ErrorOrLoading error={error} isLoading={isLoading} />
+
+      <Button variant="contained" disableElevation disabled={!file || isLoading} onClick={uploadFile}>
         Upload file
       </Button>
     </Box>
