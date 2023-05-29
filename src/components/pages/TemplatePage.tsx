@@ -175,6 +175,38 @@ export default function TemplatePage() {
             <Divider />
 
             <AppTextField
+              label="items gap"
+              type="number"
+              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'sx', 'gap'], parseInt)}
+            />
+
+            <AppTextField
+              label="offset left"
+              type="number"
+              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pl'], parseInt)}
+            />
+
+            <AppTextField
+              label="offset top"
+              type="number"
+              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pt'], parseInt)}
+            />
+
+            <AppTextField
+              label="offset right"
+              type="number"
+              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pr'], parseInt)}
+            />
+
+            <AppTextField
+              label="offset bottom"
+              type="number"
+              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pb'], parseInt)}
+            />
+
+            <Divider />
+
+            <AppTextField
               select
               label="Orientation"
               {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'row'], Boolean)}
