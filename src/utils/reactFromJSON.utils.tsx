@@ -3,12 +3,14 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import clsx from 'clsx';
-import React, { useEffect } from 'react';
+import { Resizable } from 're-resizable';
+import React, { useEffect, useState } from 'react';
 import Draggable from 'react-draggable';
 
 export const radioTemplate = (value = '') => ({
   type: 'FormControlLabel',
   props: {
+    sx: { zoom: 1 },
     value,
     control: {
       type: 'Radio',
@@ -19,6 +21,7 @@ export const radioTemplate = (value = '') => ({
 export const checkboxTemplate = (value = '') => ({
   type: 'FormControlLabel',
   props: {
+    sx: { zoom: 1 },
     value,
     control: {
       type: 'Checkbox',
@@ -73,12 +76,17 @@ export const getComponentMapping = ({
   selectedComponentIndex,
   setSelectedComponentIndex,
   setCoords,
+  setZoom,
 }: {
   selectedComponentIndex: number;
   setSelectedComponentIndex?: (index: number) => void;
   setCoords?: (index: number, position: { x: number; y: number }) => void;
+  setZoom?: (index: number, zoom: number) => void;
 }) => ({
   Draggable: ({ propKey, propIndex, _type, children, ...props }: any) => {
+    const [width, setWidth] = useState<undefined | number>(undefined);
+    const [height, setHeight] = useState<undefined | number>(undefined);
+
     const onStop = (event: MouseEvent, { x, y }: any) => {
       setCoords && setCoords(propIndex, { x, y });
     };
@@ -88,17 +96,54 @@ export const getComponentMapping = ({
     };
 
     return (
-      <Draggable key={propKey} onStop={onStop} bounds="parent" {...props}>
+      <Draggable key={propKey} onStop={onStop} bounds="parent" cancel="[class^=Resizable-]" {...props}>
         <div
           style={{
             position: 'absolute',
             left: 0,
             top: 0,
-            ...(selectedComponentIndex === propIndex ? { border: '2px dashed green' } : { padding: '2px' }),
           }}
           onMouseOver={onMouseOver}
         >
-          {children}
+          <Resizable
+            className="Resizable"
+            handleClasses={{
+              top: 'Resizable-top',
+              right: 'Resizable-right',
+              bottom: 'Resizable-bottom',
+              left: 'Resizable-left',
+              topRight: 'Resizable-topRight',
+              bottomRight: 'Resizable-bottomRight',
+              bottomLeft: 'Resizable-bottomLeft',
+              topLeft: 'Resizable-topLeft',
+            }}
+            size={{ width: 'auto', height: 'auto' }}
+            onResize={(e, direction, ref, delta) => {
+              const nextWidth = (width || parseInt(ref.style.width) || 100) + delta.width;
+              const nextHeight = (height || parseInt(ref.style.height) || 100) + delta.height;
+
+              setZoom && setZoom(propIndex, Math.min(nextWidth, nextHeight) / 100);
+            }}
+            onResizeStop={(e, direction, ref, delta) => {
+              const nextWidth = (width || parseInt(ref.style.width) || 100) + delta.width;
+              const nextHeight = (height || parseInt(ref.style.height) || 100) + delta.height;
+
+              setWidth(nextWidth);
+              setHeight(nextHeight);
+
+              setZoom && setZoom(propIndex, Math.min(nextWidth, nextHeight) / 100);
+            }}
+          >
+            <div
+              style={{
+                ...(selectedComponentIndex === propIndex
+                  ? { border: '2px dashed green' }
+                  : { border: '2px dashed transparent' }),
+              }}
+            >
+              {children}
+            </div>
+          </Resizable>
         </div>
       </Draggable>
     );

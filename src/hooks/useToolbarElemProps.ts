@@ -7,6 +7,13 @@ import { setWithAppend, setWithMerge, setWithRemove } from '../utils/primitives'
 export default function useToolbarElemProps<DefType = any>(defaultComponents: DefType) {
   const [value, setValue] = useState<DefType>(defaultComponents);
 
+  const getValue = useCallback(
+    (path: string | any[]) => {
+      return get(value, path);
+    },
+    [value]
+  );
+
   const patchValue = useCallback((path: string | any[], value: any) => {
     setValue((prevComponents: any) => {
       setWithMerge(prevComponents, path, value);
@@ -44,6 +51,7 @@ export default function useToolbarElemProps<DefType = any>(defaultComponents: De
   return {
     value,
     setValue,
+    getValue,
     patchValue,
     addToArray,
     removeFromArray,

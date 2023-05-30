@@ -16,7 +16,8 @@ import {
 import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
 import Grid from '@mui/material/Unstable_Grid2';
-import React, { useEffect, useMemo, useState } from 'react';
+import get from 'lodash/get';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ReactFromJSON from 'react-from-json';
 import { useParams } from 'react-router-dom';
 
@@ -46,6 +47,7 @@ export default function TemplatePage() {
 
   const {
     value: components,
+    getValue: getComponents,
     setValue: setComponents,
     patchValue: patchComponents,
     addToArray,
@@ -55,6 +57,17 @@ export default function TemplatePage() {
 
   const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
 
+  const setZoom = useCallback(
+    (index: number, zoom: number) => {
+      const elemCount = getComponents([index, 'props', 'children', 'props', 'children'])?.length;
+
+      for (let i = 0; i < elemCount; i++) {
+        patchComponents([index, 'props', 'children', 'props', 'children', i, 'props', 'sx', 'zoom'], zoom);
+      }
+    },
+    [getComponents, patchComponents]
+  );
+
   const componentMapping = useMemo(() => {
     return getComponentMapping({
       selectedComponentIndex,
@@ -62,6 +75,7 @@ export default function TemplatePage() {
       setCoords: (index, { x, y }) => {
         patchComponents([index, 'props', 'position'], { x, y });
       },
+      setZoom,
     });
   }, [patchComponents, selectedComponentIndex]);
 
@@ -76,8 +90,7 @@ export default function TemplatePage() {
   const slides = getSlides(id, data);
 
   useEffect(() => {
-    // console.clear();
-    // console.log(`components: `, JSON.stringify(components, null, 2));
+    console.log(`>>>> components: `, JSON.stringify(components, null, 2));
     console.log(`components.length: `, components.length);
   }, [components]);
 
@@ -170,6 +183,28 @@ export default function TemplatePage() {
               label="y"
               type="number"
               {...getToolbarElemProps([selectedComponentIndex, 'props', 'position', 'y'], parseInt)}
+            />
+
+            <AppTextField
+              label="scale (%)"
+              type="number"
+              value={Math.round(
+                getComponents([
+                  selectedComponentIndex,
+                  'props',
+                  'children',
+                  'props',
+                  'children',
+                  0,
+                  'props',
+                  'sx',
+                  'zoom',
+                ]) * 100
+              )}
+              onChange={(event: any) => {
+                const value = event?.target?.value;
+                setZoom(selectedComponentIndex, Math.round(parseInt(value)) / 100);
+              }}
             />
 
             <Divider />
