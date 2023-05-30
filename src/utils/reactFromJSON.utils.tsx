@@ -88,7 +88,7 @@ export const getComponentMapping = ({
     };
 
     return (
-      <Draggable key={propKey} onStop={onStop} {...props}>
+      <Draggable key={propKey} onStop={onStop} bounds="parent" {...props}>
         <div
           style={{
             position: 'absolute',
