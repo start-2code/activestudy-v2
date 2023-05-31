@@ -17,6 +17,7 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
 import Grid from '@mui/material/Unstable_Grid2';
+import { MuiColorInput } from 'mui-color-input';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ReactFromJSON from 'react-from-json';
 import { useParams } from 'react-router-dom';
@@ -227,6 +228,28 @@ export default function TemplatePage() {
                 postProcessor: parseInt,
               })}
             />
+            <AppTextField
+              label="y"
+              type="number"
+              {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'y'], {
+                postProcessor: parseInt,
+              })}
+            />
+
+            <MuiColorInput
+              label="background colour"
+              format="hex8"
+              {...getToolbarElemProps([
+                selectedSlideIndex,
+                selectedComponentIndex,
+                'props',
+                'children',
+                'props',
+                'sx',
+                'backgroundColor',
+              ])}
+            />
+
             <AppTextField
               label="y"
               type="number"

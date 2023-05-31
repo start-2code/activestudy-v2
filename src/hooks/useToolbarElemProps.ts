@@ -43,7 +43,8 @@ export default function useToolbarElemProps<DefType = any>(defaultValue: DefType
       return {
         value: preProcessor ? preProcessor(get(value, path)) : get(value, path),
         onChange: (event: any) => {
-          const value = event?.target?.value;
+          const value = event?.target?.value ?? event;
+
           patchValue(path, postProcessor ? postProcessor(value) : value);
         },
       };
