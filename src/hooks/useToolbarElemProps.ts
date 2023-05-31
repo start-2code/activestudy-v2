@@ -4,34 +4,34 @@ import { useCallback, useState } from 'react';
 
 import { setWithAppend, setWithMerge, setWithRemove } from '../utils/primitives';
 
-export default function useToolbarElemProps<DefType = any>(defaultComponents: DefType) {
-  const [value, setValue] = useState<DefType>(defaultComponents);
+export default function useToolbarElemProps<DefType = any>(defaultValue: DefType[][] = [[]], pageIndex: number) {
+  const [value, setValue] = useState<DefType[][]>(defaultValue);
 
   const getValue = useCallback(
-    (path: string | any[]) => {
+    (path: string | any[]): any => {
       return get(value, path);
     },
     [value]
   );
 
   const patchValue = useCallback((path: string | any[], value: any) => {
-    setValue((prevComponents: any) => {
-      setWithMerge(prevComponents, path, value);
-      return clone(prevComponents);
+    setValue((prevValue: any) => {
+      setWithMerge(prevValue, path, value);
+      return clone(prevValue);
     });
   }, []);
 
-  const addToArray = useCallback((path: string | any[], index: number) => {
-    setValue((prevComponents: any) => {
-      setWithAppend(prevComponents, path, index);
-      return clone(prevComponents);
+  const addToArray = useCallback((path: string | any[], index?: number, value?: any) => {
+    setValue((prevValue: any) => {
+      setWithAppend(prevValue, path, index, value);
+      return clone(prevValue);
     });
   }, []);
 
   const removeFromArray = useCallback((path: string | any[], index: number) => {
-    setValue((prevComponents: any) => {
-      setWithRemove(prevComponents, path, index);
-      return clone(prevComponents);
+    setValue((prevValue: any) => {
+      setWithRemove(prevValue, path, index);
+      return clone(prevValue);
     });
   }, []);
 

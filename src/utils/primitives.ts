@@ -26,8 +26,13 @@ export const setWithMerge = (target: any, path: string | string[], value: any) =
   set(target, path, finalValue);
 };
 
-export const setWithAppend = (target: any, path: string | string[], index: number) => {
-  const oldValue = get(target, path);
+export const setWithAppend = (target: any, path: string | string[], index?: number, value?: any) => {
+  let oldValue = get(target, path);
+
+  if (oldValue === undefined) {
+    oldValue = [];
+    set(target, path, oldValue);
+  }
 
   if (!Array.isArray(oldValue)) {
     throw new Error(
@@ -35,9 +40,12 @@ export const setWithAppend = (target: any, path: string | string[], index: numbe
     );
   }
 
-  const nextItem = cloneDeep(oldValue[index]);
+  const finalIndex = index === undefined ? oldValue.length - 1 : index;
+  const nextItem = value !== undefined ? value : cloneDeep(oldValue[finalIndex]);
 
   set(target, path, [...oldValue.slice(0, index), nextItem, ...oldValue.slice(index)]);
+
+  return finalIndex + 1;
 };
 
 export const setWithRemove = (target: any, path: string | string[], index: any) => {

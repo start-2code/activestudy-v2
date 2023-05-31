@@ -6,6 +6,7 @@ import clsx from 'clsx';
 import { Resizable } from 're-resizable';
 import React, { useEffect, useState } from 'react';
 import Draggable from 'react-draggable';
+import { v4 as uuidv4 } from 'uuid';
 
 export const radioTemplate = (value = '') => ({
   type: 'FormControlLabel',
@@ -37,7 +38,7 @@ export const draggableRadioGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 50 
       type: 'RadioGroup',
       props: {
         row: false,
-        name: `test-${Math.random()}`,
+        name: uuidv4(),
         children: [radioTemplate('A'), radioTemplate('B'), radioTemplate('C')],
         sx: { pl: 1, pt: 1, pr: 1, pb: 1, gap: 0 },
       },
@@ -53,7 +54,7 @@ export const draggableCheckboxGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 
       type: 'FormGroup',
       props: {
         row: false,
-        name: `test-${Math.random()}`,
+        name: uuidv4(),
         children: [checkboxTemplate('A'), checkboxTemplate('B'), checkboxTemplate('C')],
         sx: { pl: 1, pt: 1, pr: 1, pb: 1, gap: 0 },
       },
@@ -64,9 +65,9 @@ export const draggableCheckboxGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 
 const Control = ({ control, ...props }: { control: any }) => {
   switch (control?.type) {
     case 'Radio':
-      return <Radio {...props} />;
+      return <Radio {...props} checked={false} />;
     case 'Checkbox':
-      return <Checkbox {...props} />;
+      return <Checkbox {...props} checked={false} />;
     default:
       return <div {...props} />;
   }
@@ -161,7 +162,11 @@ export const getComponentMapping = ({
   FormControlLabel: ({ propKey, propIndex, _type, control, ...props }: any) => (
     <FormControlLabel key={propKey} {...props} label={props.value} control={<Control control={control} />} />
   ),
-  Radio: ({ propKey, propIndex, _type, ...props }: any) => <Radio key={propKey} {...props} label={props.value} />,
-  Checkbox: ({ propKey, propIndex, _type, ...props }: any) => <Checkbox key={propKey} {...props} label={props.value} />,
+  Radio: ({ propKey, propIndex, _type, ...props }: any) => (
+    <Radio key={propKey} readOnly {...props} label={props.value} />
+  ),
+  Checkbox: ({ propKey, propIndex, _type, ...props }: any) => (
+    <Checkbox key={propKey} readOnly disabled className="test-Checkbox-2" {...props} label={props.value} />
+  ),
   Box: ({ propKey, propIndex, _type, ...props }: any) => <Box key={propKey} {...props} />,
 });

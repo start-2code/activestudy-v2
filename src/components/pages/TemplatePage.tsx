@@ -16,7 +16,6 @@ import {
 import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
 import Grid from '@mui/material/Unstable_Grid2';
-import get from 'lodash/get';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ReactFromJSON from 'react-from-json';
 import { useParams } from 'react-router-dom';
@@ -31,68 +30,89 @@ import {
   getComponentMapping,
 } from '../../utils/reactFromJSON.utils';
 import AppTextField from '../atoms/AppTextField';
-import ProgressLinear from '../atoms/ProgressLinear';
+import ErrorOrLoading from '../atoms/ErrorOrLoading';
 
-function getSlides(id: string, data: UploadsResponseData | null) {
+function getSlides(id: string, data: UploadsResponseData | null): string[] {
   const uploads = data?.data;
   return uploads?.find(({ dir }) => dir.includes(id))?.files || [];
 }
 
-const defaultComponents: Record<string, any>[] = [];
+const defaultComponents: Record<string, any>[][] = [[]];
 
 export default function TemplatePage() {
   const { id = '' } = useParams();
   const theme = useTheme();
-  const [selectedSlide, setSelectedSlide] = useState<string>('');
+
+  const [allComponents, setAllComponents] = useState<Record<string, any>[][]>(defaultComponents);
+
+  const { data, isLoading, error } = useEndpoint<UploadsResponseData>('/api/uploads', {
+    callOnInit: true,
+    onFetch: (data: any) => {
+      const slidesCount = getSlides(id, data)?.length || 0;
+
+      setAllComponents(Array.from({ length: slidesCount }).map(() => []));
+    },
+  });
+  const slides = getSlides(id, data);
+  const [selectedSlideIndex, setSelectedSlideIndex] = useState<number>(0);
 
   const {
     value: components,
     getValue: getComponents,
-    setValue: setComponents,
     patchValue: patchComponents,
     addToArray,
     removeFromArray,
     getToolbarElemProps,
-  } = useToolbarElemProps(defaultComponents);
+  } = useToolbarElemProps<Record<string, any>>(allComponents, selectedSlideIndex);
 
   const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
 
   const setZoom = useCallback(
     (index: number, zoom: number) => {
-      const elemCount = getComponents([index, 'props', 'children', 'props', 'children'])?.length;
+      const elemCount = getComponents([selectedSlideIndex, index, 'props', 'children', 'props', 'children'])?.length;
 
       for (let i = 0; i < elemCount; i++) {
-        patchComponents([index, 'props', 'children', 'props', 'children', i, 'props', 'sx', 'zoom'], zoom);
+        patchComponents(
+          [selectedSlideIndex, index, 'props', 'children', 'props', 'children', i, 'props', 'sx', 'zoom'],
+          zoom
+        );
       }
     },
     [getComponents, patchComponents]
   );
+
+  const componentMappingMini = useMemo(() => {
+    return getComponentMapping({
+      selectedComponentIndex: -1,
+      setCoords: (index, { x, y }) => {
+        patchComponents([selectedSlideIndex, index, 'props', 'position'], { x, y });
+      },
+      setZoom,
+    });
+  }, [patchComponents, selectedSlideIndex, selectedComponentIndex]);
 
   const componentMapping = useMemo(() => {
     return getComponentMapping({
       selectedComponentIndex,
       setSelectedComponentIndex,
       setCoords: (index, { x, y }) => {
-        patchComponents([index, 'props', 'position'], { x, y });
+        patchComponents([selectedSlideIndex, index, 'props', 'position'], { x, y });
       },
       setZoom,
     });
-  }, [patchComponents, selectedComponentIndex]);
-
-  const { data, isLoading } = useEndpoint<UploadsResponseData>('/api/uploads', {
-    callOnInit: true,
-    onFetch: (_data) => {
-      const firstSlide = getSlides(id, _data)?.[0];
-
-      firstSlide && setSelectedSlide(firstSlide);
-    },
-  });
-  const slides = getSlides(id, data);
+  }, [patchComponents, selectedSlideIndex, selectedComponentIndex]);
 
   useEffect(() => {
-    console.log(`>>>> components: `, JSON.stringify(components, null, 2));
-    console.log(`components.length: `, components.length);
+    // console.log(`\n-----\n`);
+    // console.log(`components: `, JSON.stringify(components, null, 2));
+    // components && console.log(`components.length: `, components?.length);
   }, [components]);
+
+  useEffect(() => {
+    // console.log(`\n-----\n`);
+    // console.log(`>>>> selectedSlideIndex: `, selectedSlideIndex);
+    // console.log(`>>>> selectedComponentIndex: `, selectedComponentIndex);
+  }, [selectedSlideIndex, selectedComponentIndex]);
 
   return (
     <Grid container spacing={2}>
@@ -104,21 +124,26 @@ export default function TemplatePage() {
         <Divider />
       </Grid>
 
-      {isLoading && (
-        <Grid xs={12}>
-          <ProgressLinear />
-        </Grid>
-      )}
+      <ErrorOrLoading error={error} isLoading={isLoading} />
 
       <Grid xs={2} gap={1} display="flex" flexDirection="column">
-        {slides && slides.length
-          ? slides.map((slide) => (
+        {slides?.length
+          ? slides.map((slide, i) => (
               <Card
                 key={slide}
-                style={slide === selectedSlide ? { border: `1px solid ${theme.palette.primary.main}` } : { padding: 1 }}
+                style={{ border: `1px solid ${i === selectedSlideIndex ? theme.palette.primary.main : 'transparent'}` }}
               >
-                <CardActionArea onClick={() => setSelectedSlide(slide)}>
+                <CardActionArea
+                  onClick={() => {
+                    setSelectedSlideIndex(i);
+                    setSelectedComponentIndex(-1);
+                  }}
+                >
                   <img src={slide} width="100%" alt={slide} />
+
+                  <div style={{ zoom: 0.232 }}>
+                    <ReactFromJSON entry={components[i]} mapping={componentMappingMini} />
+                  </div>
                 </CardActionArea>
               </Card>
             ))
@@ -130,8 +155,9 @@ export default function TemplatePage() {
           <Card
             sx={{ display: 'inline-block' }}
             onClick={(event: any) => {
-              setComponents((prevComponents) => [...prevComponents, draggableRadioGroupTemplate({ x: 10, y: 10 })]);
-              setSelectedComponentIndex(components.length);
+              addToArray([selectedSlideIndex], undefined, draggableRadioGroupTemplate());
+
+              setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
 
               event.stopPropagation();
               event.preventDefault();
@@ -147,8 +173,8 @@ export default function TemplatePage() {
           <Card
             sx={{ display: 'inline-block' }}
             onClick={(event: any) => {
-              setComponents((prevComponents) => [...prevComponents, draggableCheckboxGroupTemplate({ x: 10, y: 10 })]);
-              setSelectedComponentIndex(components.length);
+              addToArray([selectedSlideIndex], undefined, draggableCheckboxGroupTemplate());
+              setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
 
               event.stopPropagation();
               event.preventDefault();
@@ -162,11 +188,16 @@ export default function TemplatePage() {
           </Card>
         </Box>
 
-        {selectedSlide && (
+        {slides?.length && (
           <Card sx={{ position: 'relative' }}>
-            <img src={selectedSlide} width="100%" alt={selectedSlide} onClick={() => setSelectedComponentIndex(-1)} />
+            <img
+              src={slides?.[selectedSlideIndex]}
+              width="100%"
+              alt={slides?.[selectedSlideIndex]}
+              onClick={() => setSelectedComponentIndex(-1)}
+            />
 
-            <ReactFromJSON entry={components} mapping={componentMapping} />
+            <ReactFromJSON entry={components[selectedSlideIndex]} mapping={componentMapping} />
           </Card>
         )}
       </Grid>
@@ -177,19 +208,20 @@ export default function TemplatePage() {
             <AppTextField
               label="x"
               type="number"
-              {...getToolbarElemProps([selectedComponentIndex, 'props', 'position', 'x'], parseInt)}
+              {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'x'], parseInt)}
             />
             <AppTextField
               label="y"
               type="number"
-              {...getToolbarElemProps([selectedComponentIndex, 'props', 'position', 'y'], parseInt)}
+              {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'y'], parseInt)}
             />
 
             <AppTextField
               label="scale (%)"
               type="number"
               value={Math.round(
-                getComponents([
+                (getComponents([
+                  selectedSlideIndex,
                   selectedComponentIndex,
                   'props',
                   'children',
@@ -199,7 +231,7 @@ export default function TemplatePage() {
                   'props',
                   'sx',
                   'zoom',
-                ]) * 100
+                ]) || 1) * 100
               )}
               onChange={(event: any) => {
                 const value = event?.target?.value;
@@ -212,31 +244,46 @@ export default function TemplatePage() {
             <AppTextField
               label="items gap"
               type="number"
-              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'sx', 'gap'], parseInt)}
+              {...getToolbarElemProps(
+                [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'gap'],
+                parseInt
+              )}
             />
 
             <AppTextField
               label="offset left"
               type="number"
-              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pl'], parseInt)}
+              {...getToolbarElemProps(
+                [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pl'],
+                parseInt
+              )}
             />
 
             <AppTextField
               label="offset top"
               type="number"
-              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pt'], parseInt)}
+              {...getToolbarElemProps(
+                [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pt'],
+                parseInt
+              )}
             />
 
             <AppTextField
               label="offset right"
               type="number"
-              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pr'], parseInt)}
+              {...getToolbarElemProps(
+                [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pr'],
+                parseInt
+              )}
             />
 
             <AppTextField
               label="offset bottom"
               type="number"
-              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pb'], parseInt)}
+              {...getToolbarElemProps(
+                [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pb'],
+                parseInt
+              )}
             />
 
             <Divider />
@@ -244,7 +291,10 @@ export default function TemplatePage() {
             <AppTextField
               select
               label="Orientation"
-              {...getToolbarElemProps([selectedComponentIndex, 'props', 'children', 'props', 'row'], Boolean)}
+              {...getToolbarElemProps(
+                [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'row'],
+                Boolean
+              )}
             >
               <MenuItem value={true as any}>Row</MenuItem>
               <MenuItem value={false as any}>Column</MenuItem>
@@ -254,11 +304,12 @@ export default function TemplatePage() {
 
             <Typography>Labels</Typography>
 
-            {components?.[selectedComponentIndex]?.props?.children?.props?.children?.map(
+            {components?.[selectedSlideIndex]?.[selectedComponentIndex]?.props?.children?.props?.children?.map(
               (elem: Record<string, any>, i: number) => (
                 <Box display="flex" flexDirection="row" gap={1} alignItems="center" key={i}>
                   <AppTextField
                     {...getToolbarElemProps([
+                      selectedSlideIndex,
                       selectedComponentIndex,
                       'props',
                       'children',
@@ -274,7 +325,10 @@ export default function TemplatePage() {
                     size="small"
                     color="error"
                     onClick={() => {
-                      removeFromArray([selectedComponentIndex, 'props', 'children', 'props', 'children'], i);
+                      removeFromArray(
+                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'],
+                        i
+                      );
                     }}
                   >
                     <RemoveIcon fontSize="small" />
@@ -284,7 +338,10 @@ export default function TemplatePage() {
                     size="small"
                     color="success"
                     onClick={() => {
-                      addToArray([selectedComponentIndex, 'props', 'children', 'props', 'children'], i);
+                      addToArray(
+                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'],
+                        i
+                      );
                     }}
                   >
                     <AddIcon fontSize="small" />
