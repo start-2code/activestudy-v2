@@ -13,6 +13,7 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
+import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
 import Grid from '@mui/material/Unstable_Grid2';
@@ -22,7 +23,7 @@ import { useParams } from 'react-router-dom';
 
 import useEndpoint from '../../hooks/useEndpoint';
 import useToolbarElemProps from '../../hooks/useToolbarElemProps';
-import { UploadsResponseData } from '../../types';
+import { ResponseData, UploadsResponseData } from '../../types';
 import { templateIdToDateString } from '../../utils/primitives';
 import {
   draggableCheckboxGroupTemplate,
@@ -43,27 +44,34 @@ export default function TemplatePage() {
   const { id = '' } = useParams();
   const theme = useTheme();
 
-  const [allComponents, setAllComponents] = useState<Record<string, any>[][]>(defaultComponents);
-
-  const { data, isLoading, error } = useEndpoint<UploadsResponseData>('/api/uploads', {
-    callOnInit: true,
-    onFetch: (data: any) => {
-      const slidesCount = getSlides(id, data)?.length || 0;
-
-      setAllComponents(Array.from({ length: slidesCount }).map(() => []));
-    },
-  });
+  const { data, isLoading, error } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
   const slides = getSlides(id, data);
   const [selectedSlideIndex, setSelectedSlideIndex] = useState<number>(0);
 
   const {
     value: components,
+    setValue: setComponents,
     getValue: getComponents,
     patchValue: patchComponents,
     addToArray,
     removeFromArray,
     getToolbarElemProps,
-  } = useToolbarElemProps<Record<string, any>>(allComponents, selectedSlideIndex);
+  } = useToolbarElemProps<Record<string, any>>(defaultComponents, selectedSlideIndex);
+
+  const fetchComponents = useEndpoint<ResponseData>(`/api/components/${id}`, {
+    callOnInit: true,
+    onFetch: ({ data }: any) => {
+      setComponents(data);
+    },
+  });
+
+  const saveComponents = useEndpoint<ResponseData>(`/api/components/${id}`, { method: 'POST' });
+
+  useEffect(() => {
+    if (components && JSON.stringify(components) !== '[[]]') {
+      saveComponents.call({ data: components }).then();
+    }
+  }, [components]);
 
   const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
 
@@ -124,7 +132,12 @@ export default function TemplatePage() {
         <Divider />
       </Grid>
 
-      <ErrorOrLoading error={error} isLoading={isLoading} />
+      <Grid xs={12}>
+        <ErrorOrLoading
+          error={error || fetchComponents.error || saveComponents.error}
+          isLoading={isLoading || fetchComponents.isLoading}
+        />
+      </Grid>
 
       <Grid xs={2} gap={1} display="flex" flexDirection="column">
         {slides?.length
@@ -151,42 +164,44 @@ export default function TemplatePage() {
       </Grid>
 
       <Grid xs={8} gap={2} display="flex" flexDirection="column">
-        <Box display="flex" flexDirection="row" gap={2}>
-          <Card
-            sx={{ display: 'inline-block' }}
-            onClick={(event: any) => {
-              addToArray([selectedSlideIndex], undefined, draggableRadioGroupTemplate());
+        {!fetchComponents.isLoading ? (
+          <Box display="flex" flexDirection="row" gap={2}>
+            <Card
+              sx={{ display: 'inline-block' }}
+              onClick={(event: any) => {
+                addToArray([selectedSlideIndex], undefined, draggableRadioGroupTemplate());
 
-              setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
 
-              event.stopPropagation();
-              event.preventDefault();
-            }}
-          >
-            <CardActionArea sx={{ p: 1 }}>
-              <RadioGroup>
-                <FormControlLabel control={<Radio readOnly checked={true} />} label="Radio" />
-              </RadioGroup>
-            </CardActionArea>
-          </Card>
+                event.stopPropagation();
+                event.preventDefault();
+              }}
+            >
+              <CardActionArea sx={{ p: 1 }}>
+                <RadioGroup>
+                  <FormControlLabel control={<Radio readOnly checked={true} />} label="Radio" />
+                </RadioGroup>
+              </CardActionArea>
+            </Card>
 
-          <Card
-            sx={{ display: 'inline-block' }}
-            onClick={(event: any) => {
-              addToArray([selectedSlideIndex], undefined, draggableCheckboxGroupTemplate());
-              setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+            <Card
+              sx={{ display: 'inline-block' }}
+              onClick={(event: any) => {
+                addToArray([selectedSlideIndex], undefined, draggableCheckboxGroupTemplate());
+                setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
 
-              event.stopPropagation();
-              event.preventDefault();
-            }}
-          >
-            <CardActionArea sx={{ p: 1 }}>
-              <FormGroup>
-                <FormControlLabel control={<Checkbox checked={true} readOnly />} label="Checkbox" />
-              </FormGroup>
-            </CardActionArea>
-          </Card>
-        </Box>
+                event.stopPropagation();
+                event.preventDefault();
+              }}
+            >
+              <CardActionArea sx={{ p: 1 }}>
+                <FormGroup>
+                  <FormControlLabel control={<Checkbox checked={true} readOnly />} label="Checkbox" />
+                </FormGroup>
+              </CardActionArea>
+            </Card>
+          </Box>
+        ) : null}
 
         {slides?.length && (
           <Card sx={{ position: 'relative' }}>
@@ -349,6 +364,21 @@ export default function TemplatePage() {
                 </Box>
               )
             )}
+
+            <Divider />
+
+            <Button
+              variant="outlined"
+              color="error"
+              size="small"
+              fullWidth
+              onClick={() => {
+                removeFromArray([selectedSlideIndex], selectedComponentIndex);
+                setSelectedComponentIndex(-1);
+              }}
+            >
+              Delete element
+            </Button>
           </>
         )}
       </Grid>

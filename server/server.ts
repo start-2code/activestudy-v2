@@ -1,3 +1,4 @@
+import bodyParser from 'body-parser';
 import dotenv from 'dotenv';
 import express from 'express';
 import fileUpload from 'express-fileupload';
@@ -18,6 +19,7 @@ const UPLOADS_DIR = path.join(__dirname, 'uploads');
 
 const getRandomSalt = () => (Math.random() + 1).toString(36).substring(7);
 
+app.use(bodyParser.json());
 app.use(fileUpload());
 app.use(express.static('build'));
 app.use('/uploads', express.static('server/uploads'));
@@ -100,6 +102,42 @@ app.get('/api/uploads', async (req, res) => {
   });
 
   res.json({ success: true, data: uploads });
+});
+
+app.get('/api/components/:id', async (req, res) => {
+  const id = req?.params?.id;
+
+  console.log(`POST /api/uploads/${id || ''}`);
+
+  const componentsPath = path.join(UPLOADS_DIR, id, 'components.json');
+
+  if (!fs.existsSync(componentsPath)) {
+    res.json({ success: true, data: [[]] });
+    return;
+  }
+
+  const components = JSON.parse(fs.readFileSync(componentsPath, 'utf8') || '[[]]');
+
+  res.json({ success: true, data: components });
+});
+
+app.post('/api/components/:id', async (req, res) => {
+  const id = req?.params?.id;
+
+  console.log(`POST /api/uploads/${id || ''}`);
+
+  const currentUploadsDir = path.join(UPLOADS_DIR, id);
+
+  if (!fs.existsSync(currentUploadsDir)) {
+    res.status(400).json({ success: false, error: 'Uploads directory with provided ID is not found' });
+    return;
+  }
+
+  const components = req?.body || [];
+
+  fs.writeFileSync(path.join(currentUploadsDir, 'components.json'), JSON.stringify(components, null, 2), 'utf8');
+
+  res.json({ success: true });
 });
 
 app.listen(port, () => {

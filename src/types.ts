@@ -1,3 +1,9 @@
+export interface ResponseData {
+  success: boolean;
+  data?: any;
+  error?: string;
+}
+
 export interface UploadsResponseData {
   data: {
     dir: string;
