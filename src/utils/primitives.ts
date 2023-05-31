@@ -43,7 +43,7 @@ export const setWithAppend = (target: any, path: string | string[], index?: numb
   const finalIndex = index === undefined ? oldValue.length - 1 : index;
   const nextItem = value !== undefined ? value : cloneDeep(oldValue[finalIndex]);
 
-  set(target, path, [...oldValue.slice(0, index), nextItem, ...oldValue.slice(index)]);
+  set(target, path, [...oldValue.slice(0, finalIndex), nextItem, ...oldValue.slice(finalIndex)]);
 
   return finalIndex + 1;
 };

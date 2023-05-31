@@ -68,7 +68,7 @@ export default function TemplatePage() {
   const saveComponents = useEndpoint<ResponseData>(`/api/components/${id}`, { method: 'POST' });
 
   useEffect(() => {
-    if (components && JSON.stringify(components) !== '[[]]') {
+    if (components && fetchComponents.loadedAt && Date.now() - fetchComponents.loadedAt > 1000) {
       saveComponents.call({ data: components }).then();
     }
   }, [components]);

@@ -19,6 +19,7 @@ export default function useEndpoint<DataType = any>(
   const [respData, setRespData] = useState<DataType | null>(null);
   const [error, setError] = useState<Error | string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [loadedAt, setLoadedAt] = useState<null | number>(null);
 
   const call = useCallback(
     async ({ url: finalUrl = url, data }: CallOpts = defaultOpts) => {
@@ -54,6 +55,7 @@ export default function useEndpoint<DataType = any>(
         .then((data) => {
           setRespData(data);
           setIsLoading(false);
+          setLoadedAt(Date.now());
 
           onFetch && onFetch(data);
 
@@ -62,6 +64,7 @@ export default function useEndpoint<DataType = any>(
         .catch((error) => {
           setError(error);
           setIsLoading(false);
+          setLoadedAt(Date.now());
 
           throw error;
         });
@@ -80,5 +83,5 @@ export default function useEndpoint<DataType = any>(
     }
   }, []);
 
-  return { call, data: respData, error, isLoading, reset };
+  return { call, data: respData, error, isLoading, loadedAt, reset };
 }
