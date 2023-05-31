@@ -36,9 +36,12 @@ export default function useToolbarElemProps<DefType = any>(defaultValue: DefType
   }, []);
 
   const getToolbarElemProps = useCallback(
-    (path: string | any[], postProcessor?: (value: any) => any) => {
+    (
+      path: string | any[],
+      { preProcessor, postProcessor }: { preProcessor?: (value: any) => any; postProcessor?: (value: any) => any } = {}
+    ) => {
       return {
-        value: get(value, path),
+        value: preProcessor ? preProcessor(get(value, path)) : get(value, path),
         onChange: (event: any) => {
           const value = event?.target?.value;
           patchValue(path, postProcessor ? postProcessor(value) : value);

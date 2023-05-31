@@ -32,3 +32,11 @@ a:focus {
     margin-right: 0;
   }
 }
+
+.Resizable {
+  .MuiRadio-root.MuiRadio-root,
+  .MuiCheckbox-root.MuiCheckbox-root {
+    padding: 8px;
+    margin: -8px -4px;
+  }
+}

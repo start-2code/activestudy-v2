@@ -223,12 +223,16 @@ export default function TemplatePage() {
             <AppTextField
               label="x"
               type="number"
-              {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'x'], parseInt)}
+              {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'x'], {
+                postProcessor: parseInt,
+              })}
             />
             <AppTextField
               label="y"
               type="number"
-              {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'y'], parseInt)}
+              {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'y'], {
+                postProcessor: parseInt,
+              })}
             />
 
             <AppTextField
@@ -261,7 +265,7 @@ export default function TemplatePage() {
               type="number"
               {...getToolbarElemProps(
                 [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'gap'],
-                parseInt
+                { postProcessor: parseInt }
               )}
             />
 
@@ -270,7 +274,7 @@ export default function TemplatePage() {
               type="number"
               {...getToolbarElemProps(
                 [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pl'],
-                parseInt
+                { postProcessor: parseInt }
               )}
             />
 
@@ -279,7 +283,7 @@ export default function TemplatePage() {
               type="number"
               {...getToolbarElemProps(
                 [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pt'],
-                parseInt
+                { postProcessor: parseInt }
               )}
             />
 
@@ -288,7 +292,7 @@ export default function TemplatePage() {
               type="number"
               {...getToolbarElemProps(
                 [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pr'],
-                parseInt
+                { postProcessor: parseInt }
               )}
             />
 
@@ -297,7 +301,7 @@ export default function TemplatePage() {
               type="number"
               {...getToolbarElemProps(
                 [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pb'],
-                parseInt
+                { postProcessor: parseInt }
               )}
             />
 
@@ -308,11 +312,11 @@ export default function TemplatePage() {
               label="Orientation"
               {...getToolbarElemProps(
                 [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'row'],
-                Boolean
+                { preProcessor: (value: boolean) => (value ? 1 : 0), postProcessor: Boolean }
               )}
             >
-              <MenuItem value={true as any}>Row</MenuItem>
-              <MenuItem value={false as any}>Column</MenuItem>
+              <MenuItem value={1}>Row</MenuItem>
+              <MenuItem value={0}>Column</MenuItem>
             </AppTextField>
 
             <Divider />
