@@ -189,8 +189,6 @@ export const getComponentMapping = ({
       {...props}
       // checked={true}
       onChange={(e: any) => {
-        console.log(`>>>> propIndex: `, propIndex);
-
         markChecked && markChecked(control, propIndex, !!e?.target?.checked);
       }}
       control={<Control control={control} />}

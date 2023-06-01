@@ -27,6 +27,50 @@ a:focus {
   color: inherit;
 }
 
+.Toolbar-Container {
+  .MuiInputBase-root {
+    color: rgba(255, 255, 255, 0.87);
+  }
+
+  .MuiFormLabel-root {
+    color: rgba(255, 255, 255, 0.6);
+  }
+
+  .MuiOutlinedInput-notchedOutline {
+    border-color: rgba(255, 255, 255, 0.23);
+  }
+
+  .MuiSvgIcon-root {
+    color: rgba(255, 255, 255, 0.54)
+  }
+
+  .MuiFormControl-root:hover,
+  .MuiFormControl-root:active,
+  .MuiFormControl-root:focus,
+  .Mui-focused.Mui-focused.Mui-focused {
+    .MuiInputBase-root {
+      color: rgba(255, 255, 255, 1);
+    }
+
+    .MuiFormLabel-root {
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .MuiSvgIcon-root {
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .MuiOutlinedInput-notchedOutline {
+      border-color: rgba(255, 255, 255, 0.87);
+      border-width: 1px;
+    }
+  }
+
+  .MuiFormLabel-root.Mui-focused {
+    color: rgba(255, 255, 255, 0.9);
+  }
+}
+
 .Group-column {
   .MuiFormControlLabel-root {
     margin-right: 0;
