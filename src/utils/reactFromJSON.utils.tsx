@@ -2,33 +2,31 @@ import { Box, Checkbox, FormGroup } from '@mui/material';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
+import AlphanumericEncoder from 'alphanumeric-encoder';
 import clsx from 'clsx';
 import { Resizable } from 're-resizable';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Draggable from 'react-draggable';
 import { v4 as uuidv4 } from 'uuid';
 
-export const radioTemplate = (value = '') => ({
-  type: 'FormControlLabel',
-  props: {
-    sx: { zoom: 1 },
-    value,
-    control: {
-      type: 'Radio',
-    },
-  },
-});
+const alphanumericEncoder: AlphanumericEncoder = new AlphanumericEncoder();
 
-export const checkboxTemplate = (value = '') => ({
-  type: 'FormControlLabel',
-  props: {
-    sx: { zoom: 1 },
-    value,
-    control: {
-      type: 'Checkbox',
+const getControlTemplate = (controlType = '') => {
+  return (value = '') => ({
+    type: 'FormControlLabel',
+    props: {
+      sx: { zoom: 1 },
+      label: value,
+      value,
+      control: {
+        type: controlType,
+      },
     },
-  },
-});
+  });
+};
+
+const radioTemplate = getControlTemplate('Radio');
+const checkboxTemplate = getControlTemplate('Checkbox');
 
 export const draggableRadioGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 50 }) => ({
   type: 'Draggable',
@@ -40,7 +38,7 @@ export const draggableRadioGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 50 
         row: false,
         name: uuidv4(),
         children: [radioTemplate('A'), radioTemplate('B'), radioTemplate('C')],
-        sx: { pl: 1, pt: 1, pr: 1, pb: 1, gap: 0, backgroundColor: '#00000000' },
+        sx: { pl: 1, pt: 1, pr: 1, pb: 1, gap: 1, backgroundColor: '#00000000' },
       },
     },
   },
@@ -56,21 +54,45 @@ export const draggableCheckboxGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 
         row: false,
         name: uuidv4(),
         children: [checkboxTemplate('A'), checkboxTemplate('B'), checkboxTemplate('C')],
-        sx: { pl: 1, pt: 1, pr: 1, pb: 1, gap: 0, backgroundColor: '#00000000' },
+        sx: { pl: 1, pt: 1, pr: 1, pb: 1, gap: 1, backgroundColor: '#00000000' },
       },
     },
   },
 });
 
-const Control = ({ control, ...props }: { control: any }) => {
-  switch (control?.type) {
+interface ControlObject {
+  type: 'Radio' | 'Checkbox';
+}
+
+const Control = ({ control, ...props }: { control: ControlObject }) => {
+  switch (control.type) {
     case 'Radio':
-      return <Radio {...props} checked={false} />;
+      return <Radio {...props} />;
     case 'Checkbox':
-      return <Checkbox {...props} checked={false} />;
+      return <Checkbox {...props} />;
     default:
       return <div {...props} />;
   }
+};
+
+export const reassignControlValues = ({
+  getValue,
+  patchValue,
+  parentPath,
+}: {
+  getValue: (path: any) => any;
+  patchValue: (path: any, value: any) => any;
+  parentPath: any[];
+}) => {
+  getValue(parentPath).forEach((elem: any, j: number) => {
+    const prevLabel = getValue([...parentPath, j, 'props', 'label']);
+    const value = alphanumericEncoder.encode(j + 1);
+
+    patchValue([...parentPath, j, 'props'], {
+      ...(prevLabel && prevLabel !== value ? { label: value } : {}),
+      value: value,
+    });
+  });
 };
 
 export const getComponentMapping = ({
@@ -78,11 +100,13 @@ export const getComponentMapping = ({
   setSelectedComponentIndex,
   setCoords,
   setZoom,
+  markChecked,
 }: {
   selectedComponentIndex: number;
   setSelectedComponentIndex?: (index: number) => void;
   setCoords?: (index: number, position: { x: number; y: number }) => void;
   setZoom?: (index: number, zoom: number) => void;
+  markChecked?: (control: ControlObject, controlIndex: number, checked: boolean) => void;
 }) => ({
   Draggable: ({ propKey, propIndex, _type, children, ...props }: any) => {
     const [width, setWidth] = useState<undefined | number>(undefined);
@@ -160,13 +184,23 @@ export const getComponentMapping = ({
     );
   },
   FormControlLabel: ({ propKey, propIndex, _type, control, ...props }: any) => (
-    <FormControlLabel key={propKey} {...props} label={props.value} control={<Control control={control} />} />
+    <FormControlLabel
+      key={propKey}
+      {...props}
+      // checked={true}
+      onChange={(e: any) => {
+        console.log(`>>>> propIndex: `, propIndex);
+
+        markChecked && markChecked(control, propIndex, !!e?.target?.checked);
+      }}
+      control={<Control control={control} />}
+    />
   ),
-  Radio: ({ propKey, propIndex, _type, ...props }: any) => (
-    <Radio key={propKey} readOnly {...props} label={props.value} />
-  ),
-  Checkbox: ({ propKey, propIndex, _type, ...props }: any) => (
-    <Checkbox key={propKey} readOnly disabled className="test-Checkbox-2" {...props} label={props.value} />
-  ),
+  // Radio: ({ propKey, propIndex, _type, ...props }: any) => (
+  //   <Radio key={propKey} readOnly {...props} label={props.value} />
+  // ),
+  // Checkbox: ({ propKey, propIndex, _type, ...props }: any) => (
+  //   <Checkbox key={propKey} readOnly disabled className="test-Checkbox-2" {...props} label={props.value} />
+  // ),
   Box: ({ propKey, propIndex, _type, ...props }: any) => <Box key={propKey} {...props} />,
 });

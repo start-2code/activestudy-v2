@@ -29,7 +29,7 @@ export const setWithMerge = (target: any, path: string | string[], value: any) =
 export const setWithAppend = (target: any, path: string | string[], index?: number, value?: any) => {
   let oldValue = get(target, path);
 
-  if (oldValue === undefined) {
+  if (oldValue === undefined || oldValue === null) {
     oldValue = [];
     set(target, path, oldValue);
   }

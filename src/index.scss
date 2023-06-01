@@ -37,7 +37,11 @@ a:focus {
   .MuiRadio-root.MuiRadio-root,
   .MuiCheckbox-root.MuiCheckbox-root {
     padding: 8px;
-    margin: -8px -4px;
+    margin: -8px 0;
+  }
+
+  .MuiFormControlLabel-root {
+    margin-right: 0;
   }
 }
 

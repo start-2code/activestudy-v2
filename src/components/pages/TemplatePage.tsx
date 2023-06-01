@@ -17,6 +17,7 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
 import Grid from '@mui/material/Unstable_Grid2';
+import AlphanumericEncoder from 'alphanumeric-encoder';
 import { MuiColorInput } from 'mui-color-input';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFromJSON from 'react-from-json';
@@ -30,11 +31,14 @@ import {
   draggableCheckboxGroupTemplate,
   draggableRadioGroupTemplate,
   getComponentMapping,
+  reassignControlValues,
 } from '../../utils/reactFromJSON.utils';
 import AppTextField from '../atoms/AppTextField';
 import ErrorOrLoading from '../atoms/ErrorOrLoading';
 
 const DEFAULT_MINI_PREVIEW_RATIO = 0.22913;
+
+const alphanumericEncoder: AlphanumericEncoder = new AlphanumericEncoder();
 
 function getSlides(id: string, data: UploadsResponseData | null): string[] {
   const uploads = data?.data;
@@ -63,7 +67,7 @@ export default function TemplatePage() {
     addToArray,
     removeFromArray,
     getToolbarElemProps,
-  } = useToolbarElemProps<Record<string, any>>(defaultComponents, selectedSlideIndex);
+  } = useToolbarElemProps<Record<string, any>>(defaultComponents);
 
   const fetchComponents = useEndpoint<ResponseData>(`/api/components/${id}`, {
     callOnInit: true,
@@ -122,6 +126,19 @@ export default function TemplatePage() {
         patchComponents([selectedSlideIndex, index, 'props', 'position'], { x, y });
       },
       setZoom,
+      markChecked: (control, controlIndex, checked) => {
+        const parentPath = [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'];
+
+        if (control.type === 'Radio') {
+          getComponents(parentPath).forEach((elem: any, i: number) => {
+            if (checked && i !== controlIndex) {
+              patchComponents([...parentPath, i, 'props', 'checked'], false);
+            }
+          });
+        }
+
+        patchComponents([...parentPath, controlIndex, 'props', 'checked'], checked);
+      },
     });
   }, [patchComponents, selectedSlideIndex, selectedComponentIndex]);
 
@@ -205,7 +222,7 @@ export default function TemplatePage() {
         />
       </Grid>
 
-      <Grid xs={2} sx={{ maxHeight: 'calc(100vh - 160px)', overflowY: 'scroll', overflowX: 'hidden' }}>
+      <Grid xs={2} sx={{ maxHeight: 'calc(100vh - 165px)', overflowY: 'scroll', overflowX: 'hidden' }}>
         <Box ref={minisRef} gap={1} display="flex" flexDirection="column" sx={{ height: 'auto' }}>
           {slides?.length
             ? slides.map((slide, i) => (
@@ -233,7 +250,7 @@ export default function TemplatePage() {
         </Box>
       </Grid>
 
-      <Grid xs={8} sx={{ maxHeight: 'calc(100vh - 160px)', overflowY: 'scroll', overflowX: 'hidden' }}>
+      <Grid xs={8} sx={{ maxHeight: 'calc(100vh - 165px)', overflowY: 'scroll', overflowX: 'hidden' }}>
         <Box ref={canvasRef} display="flex" flexDirection="column" gap={1} sx={{ height: 'auto' }}>
           {slides?.length && (
             <Card sx={{ position: 'relative' }}>
@@ -250,7 +267,7 @@ export default function TemplatePage() {
         </Box>
       </Grid>
 
-      <Grid xs={2} sx={{ maxHeight: 'calc(100vh - 160px)', overflowY: 'scroll', overflowX: 'hidden' }}>
+      <Grid xs={2} sx={{ maxHeight: 'calc(100vh - 165px)', overflowY: 'scroll', overflowX: 'hidden' }}>
         <Box gap={2} display="flex" flexDirection="column" sx={{ height: 'auto' }}>
           {selectedComponentIndex !== -1 && (
             <>
@@ -385,7 +402,7 @@ export default function TemplatePage() {
                         'children',
                         i,
                         'props',
-                        'value',
+                        'label',
                       ])}
                     />
 
@@ -398,6 +415,19 @@ export default function TemplatePage() {
                             [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'],
                             i
                           );
+
+                          reassignControlValues({
+                            getValue: getComponents,
+                            patchValue: patchComponents,
+                            parentPath: [
+                              selectedSlideIndex,
+                              selectedComponentIndex,
+                              'props',
+                              'children',
+                              'props',
+                              'children',
+                            ],
+                          });
                         }}
                       >
                         <RemoveIcon fontSize="small" />
@@ -412,6 +442,19 @@ export default function TemplatePage() {
                           [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'],
                           i
                         );
+
+                        reassignControlValues({
+                          getValue: getComponents,
+                          patchValue: patchComponents,
+                          parentPath: [
+                            selectedSlideIndex,
+                            selectedComponentIndex,
+                            'props',
+                            'children',
+                            'props',
+                            'children',
+                          ],
+                        });
                       }}
                     >
                       <AddIcon fontSize="small" />
