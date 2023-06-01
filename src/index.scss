@@ -40,3 +40,17 @@ a:focus {
     margin: -8px -4px;
   }
 }
+
+.MuiColorInput-TextField {
+  .MuiInputBase-root {
+    padding-left: 8px;
+  }
+
+  .MuiInputAdornment-root {
+    margin-right: 4px;
+  }
+
+  input {
+    padding-right: 8px;
+  }
+}

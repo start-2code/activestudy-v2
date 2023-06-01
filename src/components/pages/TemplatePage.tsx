@@ -238,6 +238,7 @@ export default function TemplatePage() {
 
             <MuiColorInput
               label="background colour"
+              size="small"
               format="hex8"
               {...getToolbarElemProps([
                 selectedSlideIndex,
@@ -248,14 +249,6 @@ export default function TemplatePage() {
                 'sx',
                 'backgroundColor',
               ])}
-            />
-
-            <AppTextField
-              label="y"
-              type="number"
-              {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'y'], {
-                postProcessor: parseInt,
-              })}
             />
 
             <AppTextField
@@ -347,7 +340,7 @@ export default function TemplatePage() {
             <Typography>Labels</Typography>
 
             {components?.[selectedSlideIndex]?.[selectedComponentIndex]?.props?.children?.props?.children?.map(
-              (elem: Record<string, any>, i: number) => (
+              (elem: Record<string, any>, i: number, elements: any[]) => (
                 <Box display="flex" flexDirection="row" gap={1} alignItems="center" key={i}>
                   <AppTextField
                     {...getToolbarElemProps([
@@ -363,18 +356,20 @@ export default function TemplatePage() {
                     ])}
                   />
 
-                  <IconButton
-                    size="small"
-                    color="error"
-                    onClick={() => {
-                      removeFromArray(
-                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'],
-                        i
-                      );
-                    }}
-                  >
-                    <RemoveIcon fontSize="small" />
-                  </IconButton>
+                  {elements.length > 1 ? (
+                    <IconButton
+                      size="small"
+                      color="error"
+                      onClick={() => {
+                        removeFromArray(
+                          [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'],
+                          i
+                        );
+                      }}
+                    >
+                      <RemoveIcon fontSize="small" />
+                    </IconButton>
+                  ) : null}
 
                   <IconButton
                     size="small"
