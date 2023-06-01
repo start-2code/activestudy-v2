@@ -12,11 +12,14 @@ export default function AppFrame({ children }: Props) {
       <AppBar position="fixed">
         <Toolbar>
           <Container
+            fixed
+            maxWidth="md"
             sx={{
               display: 'flex',
               alignContent: 'start',
               gap: 2,
               alignItems: 'center',
+              minWidth: 900,
             }}
           >
             <NavLink to={'/'}>
@@ -33,7 +36,9 @@ export default function AppFrame({ children }: Props) {
       <Box component="main" sx={{ flexGrow: 1, bgcolor: 'background.default', p: 3 }}>
         <Toolbar />
 
-        <Container>{children}</Container>
+        <Container fixed maxWidth="md" sx={{ minWidth: 900 }}>
+          {children}
+        </Container>
       </Box>
     </Box>
   );
