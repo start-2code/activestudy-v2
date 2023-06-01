@@ -33,7 +33,7 @@ export default function AppFrame({ children }: Props) {
         </Toolbar>
       </AppBar>
 
-      <Box component="main" sx={{ flexGrow: 1, bgcolor: 'background.default', p: 3 }}>
+      <Box component="main" sx={{ flexGrow: 1, bgcolor: 'background.default', pt: 3 }}>
         <Toolbar />
 
         <Container fixed maxWidth="md" sx={{ minWidth: 900 }}>
