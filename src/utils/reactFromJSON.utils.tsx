@@ -9,6 +9,8 @@ import React, { useState } from 'react';
 import Draggable from 'react-draggable';
 import { v4 as uuidv4 } from 'uuid';
 
+import useRole from '../hooks/useRole';
+
 const alphanumericEncoder: AlphanumericEncoder = new AlphanumericEncoder();
 
 const getControlTemplate = (controlType = '') => {
@@ -109,6 +111,7 @@ export const getComponentMapping = ({
   markChecked?: (control: ControlObject, controlIndex: number, checked: boolean) => void;
 }) => ({
   Draggable: ({ propKey, propIndex, _type, children, ...props }: any) => {
+    const { role } = useRole();
     const [width, setWidth] = useState<undefined | number>(undefined);
     const [height, setHeight] = useState<undefined | number>(undefined);
 
@@ -117,11 +120,18 @@ export const getComponentMapping = ({
     };
 
     const onMouseOver = () => {
-      setSelectedComponentIndex && setSelectedComponentIndex(propIndex);
+      role === 'teacher' && setSelectedComponentIndex && setSelectedComponentIndex(propIndex);
     };
 
     return (
-      <Draggable key={propKey} onStop={onStop} bounds="parent" cancel="[class^=Resizable-]" {...props}>
+      <Draggable
+        key={propKey}
+        onStop={onStop}
+        bounds="parent"
+        disabled={role === 'student'}
+        cancel="[class^=Resizable-]"
+        {...props}
+      >
         <div
           style={{
             position: 'absolute',
@@ -130,45 +140,51 @@ export const getComponentMapping = ({
           }}
           onMouseOver={onMouseOver}
         >
-          <Resizable
-            className="Resizable"
-            handleClasses={{
-              top: 'Resizable-top',
-              right: 'Resizable-right',
-              bottom: 'Resizable-bottom',
-              left: 'Resizable-left',
-              topRight: 'Resizable-topRight',
-              bottomRight: 'Resizable-bottomRight',
-              bottomLeft: 'Resizable-bottomLeft',
-              topLeft: 'Resizable-topLeft',
-            }}
-            size={{ width: 'auto', height: 'auto' }}
-            onResize={(e, direction, ref, delta) => {
-              const nextWidth = (width || parseInt(ref.style.width) || 100) + delta.width;
-              const nextHeight = (height || parseInt(ref.style.height) || 100) + delta.height;
+          {role === 'teacher' ? (
+            <Resizable
+              className="Resizable"
+              handleClasses={{
+                top: 'Resizable-top',
+                right: 'Resizable-right',
+                bottom: 'Resizable-bottom',
+                left: 'Resizable-left',
+                topRight: 'Resizable-topRight',
+                bottomRight: 'Resizable-bottomRight',
+                bottomLeft: 'Resizable-bottomLeft',
+                topLeft: 'Resizable-topLeft',
+              }}
+              size={{ width: 'auto', height: 'auto' }}
+              onResize={(e, direction, ref, delta) => {
+                const nextWidth = (width || parseInt(ref.style.width) || 100) + delta.width;
+                const nextHeight = (height || parseInt(ref.style.height) || 100) + delta.height;
 
-              setZoom && setZoom(propIndex, Math.min(nextWidth, nextHeight) / 100);
-            }}
-            onResizeStop={(e, direction, ref, delta) => {
-              const nextWidth = (width || parseInt(ref.style.width) || 100) + delta.width;
-              const nextHeight = (height || parseInt(ref.style.height) || 100) + delta.height;
+                setZoom && setZoom(propIndex, Math.min(nextWidth, nextHeight) / 100);
+              }}
+              onResizeStop={(e, direction, ref, delta) => {
+                const nextWidth = (width || parseInt(ref.style.width) || 100) + delta.width;
+                const nextHeight = (height || parseInt(ref.style.height) || 100) + delta.height;
 
-              setWidth(nextWidth);
-              setHeight(nextHeight);
+                setWidth(nextWidth);
+                setHeight(nextHeight);
 
-              setZoom && setZoom(propIndex, Math.min(nextWidth, nextHeight) / 100);
-            }}
-          >
-            <div
-              style={{
-                ...(selectedComponentIndex === propIndex
-                  ? { border: '2px dashed green' }
-                  : { border: '2px dashed transparent' }),
+                setZoom && setZoom(propIndex, Math.min(nextWidth, nextHeight) / 100);
               }}
             >
-              {children}
-            </div>
-          </Resizable>
+              <div
+                style={{
+                  ...(selectedComponentIndex === propIndex
+                    ? { border: '2px dashed green' }
+                    : { border: '2px dashed transparent' }),
+                }}
+              >
+                {children}
+              </div>
+            </Resizable>
+          ) : (
+            <Box className="Resizable">
+              <div style={{ border: '2px dashed transparent' }}>{children}</div>
+            </Box>
+          )}
         </div>
       </Draggable>
     );

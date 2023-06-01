@@ -1,19 +1,20 @@
-import { Alert, Divider } from '@mui/material';
+import { Divider } from '@mui/material';
 import Grid from '@mui/material/Unstable_Grid2';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import useEndpoint from '../../hooks/useEndpoint';
+import useRole from '../../hooks/useRole';
 import { UploadsResponseData } from '../../types';
 import { templateIdToDateString } from '../../utils/primitives';
 import ErrorOrLoading from '../atoms/ErrorOrLoading';
 import FileUpload from '../atoms/FileUpload';
-import ProgressLinear from '../atoms/ProgressLinear';
 import UploadsList from '../molecules/UploadsList';
 
 export default function HomePage() {
   const { data, error, isLoading } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
   const navigate = useNavigate();
+  const { role } = useRole();
 
   const uploads = data?.data;
   const dirsList = uploads?.map(({ dir, files }) => {
@@ -26,20 +27,24 @@ export default function HomePage() {
 
   return (
     <Grid container spacing={2}>
-      <Grid xs={12}>
-        <FileUpload
-          onImagesReady={(url) => {
-            navigate(url);
-          }}
-        />
-      </Grid>
+      {role === 'teacher' ? (
+        <>
+          <Grid xs={12}>
+            <FileUpload
+              onImagesReady={(url) => {
+                navigate(url);
+              }}
+            />
+          </Grid>
+
+          <Grid xs={12}>
+            <Divider />
+          </Grid>
+        </>
+      ) : null}
 
       <Grid xs={12}>
-        <Divider />
-      </Grid>
-
-      <Grid xs={12}>
-        <h3>Uploads</h3>
+        <h3>{role === 'teacher' ? 'Uploads' : 'Assignments'}</h3>
 
         <ErrorOrLoading error={error} isLoading={isLoading} />
 

@@ -24,7 +24,7 @@ export default function UploadsList({ list }: Props) {
               <ListItemIcon>
                 <FolderIcon />
               </ListItemIcon>
-              <ListItemText primary={`${label}, ${filesCount} file(s)`} />
+              <ListItemText primary={`${label}, ${filesCount} page(s)`} />
             </ListItemButton>
           </NavLink>
         </ListItem>
