@@ -103,12 +103,14 @@ export const getComponentMapping = ({
   setCoords,
   setZoom,
   markChecked,
+  openModal,
 }: {
   selectedComponentIndex: number;
   setSelectedComponentIndex?: (index: number) => void;
   setCoords?: (index: number, position: { x: number; y: number }) => void;
   setZoom?: (index: number, zoom: number) => void;
   markChecked?: (control: ControlObject, controlIndex: number, checked: boolean) => void;
+  openModal?: () => void;
 }) => ({
   Draggable: ({ propKey, propIndex, _type, children, ...props }: any) => {
     const { role } = useRole();
@@ -139,6 +141,7 @@ export const getComponentMapping = ({
             top: 0,
           }}
           onMouseOver={onMouseOver}
+          onDoubleClick={openModal}
         >
           {role === 'teacher' ? (
             <Resizable

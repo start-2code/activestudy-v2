@@ -8,8 +8,8 @@ import Grid from '@mui/material/Unstable_Grid2';
 import React, { useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 
+import usePageName from '../../hooks/usePageName';
 import useRole, { Role } from '../../hooks/useRole';
-import { templateIdToDateString } from '../../utils/primitives';
 
 interface Props {
   children?: any;
@@ -17,12 +17,13 @@ interface Props {
 
 export default function AppFrame({ children }: Props) {
   const { role, setRole } = useRole();
+  const { pageName } = usePageName();
 
   return (
     <Box sx={{ display: 'flex' }}>
       <AppBar position="fixed">
         <Toolbar>
-          <Container fixed maxWidth="md" sx={{ minWidth: 900 }} className="Toolbar-Container">
+          <Container fixed maxWidth={false} className="Toolbar-Container">
             <Grid container>
               <Grid xs={6} display="flex" justifyContent="start" gap={2} alignItems="center">
                 <NavLink to={'/'}>
@@ -31,7 +32,7 @@ export default function AppFrame({ children }: Props) {
                   </IconButton>
                 </NavLink>
 
-                <h3>Active Study</h3>
+                <h4>{pageName || 'Active Study'}</h4>
               </Grid>
               <Grid xs={6} display="flex" justifyContent="end" gap={2} alignItems="center">
                 {role ? (
@@ -43,6 +44,7 @@ export default function AppFrame({ children }: Props) {
                       onChange={(event: SelectChangeEvent) => {
                         setRole && setRole(event?.target?.value as Role);
                       }}
+                      size="small"
                     >
                       <MenuItem value="teacher">Teacher</MenuItem>
                       <MenuItem value="student">Student</MenuItem>
@@ -55,12 +57,18 @@ export default function AppFrame({ children }: Props) {
         </Toolbar>
       </AppBar>
 
-      <Box component="main" sx={{ flexGrow: 1, bgcolor: 'background.default', pt: 3 }}>
-        <Toolbar />
-
-        <Container fixed maxWidth="md" sx={{ minWidth: 900 }}>
-          {children}
-        </Container>
+      <Box
+        component="main"
+        sx={{
+          flexGrow: 1,
+          bgcolor: 'background.default',
+          px: 1,
+          paddingTop: '40px',
+          maxHeight: '100vh',
+          overflow: 'hidden',
+        }}
+      >
+        {children}
       </Box>
     </Box>
   );

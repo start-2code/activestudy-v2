@@ -1,9 +1,10 @@
 import { Divider } from '@mui/material';
 import Grid from '@mui/material/Unstable_Grid2';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import useEndpoint from '../../hooks/useEndpoint';
+import usePageName from '../../hooks/usePageName';
 import useRole from '../../hooks/useRole';
 import { UploadsResponseData } from '../../types';
 import { templateIdToDateString } from '../../utils/primitives';
@@ -16,6 +17,12 @@ export default function HomePage() {
   const navigate = useNavigate();
   const { role } = useRole();
 
+  const { setPageName } = usePageName();
+
+  useEffect(() => {
+    setPageName('Active Study');
+  }, []);
+
   const uploads = data?.data;
   const dirsList = uploads?.map(({ dir, files }) => {
     return {
@@ -26,7 +33,7 @@ export default function HomePage() {
   });
 
   return (
-    <Grid container spacing={2}>
+    <Grid container spacing={2} sx={{ pt: 3 }}>
       {role === 'teacher' ? (
         <>
           <Grid xs={12}>

@@ -44,7 +44,13 @@ export default function FileUpload({ onImagesReady }: Props) {
 
       <ErrorOrLoading error={error} isLoading={isLoading} />
 
-      <Button variant="contained" disableElevation disabled={!file || isLoading} onClick={uploadFile}>
+      <Button
+        variant="contained"
+        disableElevation
+        disabled={!file || isLoading}
+        onClick={uploadFile}
+        sx={{ maxWidth: 508 }}
+      >
         Upload file
       </Button>
     </Box>

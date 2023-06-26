@@ -6,6 +6,7 @@ export default function AppTextField(props: TextFieldProps) {
     <TextField
       variant="outlined"
       size="small"
+      fullWidth
       {...props}
       InputLabelProps={{
         shrink: true,

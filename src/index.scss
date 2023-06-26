@@ -27,21 +27,53 @@ a:focus {
   color: inherit;
 }
 
+.MuiAppBar-colorPrimary.MuiAppBar-colorPrimary {
+  box-shadow: none;
+  background: #ADCAF5;
+  color: rgba(0, 0, 0, 0.87);
+}
+
+.MuiToolbar-root.MuiToolbar-root {
+  min-height: 40px;
+  padding: 0;
+}
+
+.MuiContainer-root.MuiContainer-root.MuiContainer-root {
+  min-width: 100vw;
+  padding: 0 8px;
+}
+
 .Toolbar-Container {
+  .MuiFormControl-root {
+    .MuiInputLabel-sizeSmall.MuiFormLabel-root {
+      font-size: 0.8125rem;
+      top: 3px;
+    }
+
+    .MuiInputLabel-sizeSmall + .MuiInputBase-root {
+      font-size: 0.8125rem;
+    }
+
+    .MuiInputLabel-sizeSmall + .MuiInputBase-root .MuiSelect-select {
+      padding-top: 5.5px;
+      padding-bottom: 5.5px;
+    }
+  }
+
   .MuiInputBase-root {
-    color: rgba(255, 255, 255, 0.87);
+    color: rgba(0, 0, 0, 0.87);
   }
 
   .MuiFormLabel-root {
-    color: rgba(255, 255, 255, 0.6);
+    color: rgba(0, 0, 0, 0.6);
   }
 
   .MuiOutlinedInput-notchedOutline {
-    border-color: rgba(255, 255, 255, 0.23);
+    border-color: rgba(0, 0, 0, 0.23);
   }
 
   .MuiSvgIcon-root {
-    color: rgba(255, 255, 255, 0.54)
+    color: rgba(0, 0, 0, 0.87);
   }
 
   .MuiFormControl-root:hover,
@@ -49,26 +81,30 @@ a:focus {
   .MuiFormControl-root:focus,
   .Mui-focused.Mui-focused.Mui-focused {
     .MuiInputBase-root {
-      color: rgba(255, 255, 255, 1);
+      color: rgba(0, 0, 0, 1);
     }
 
     .MuiFormLabel-root {
-      color: rgba(255, 255, 255, 0.9);
+      color: rgba(0, 0, 0, 0.9);
     }
 
     .MuiSvgIcon-root {
-      color: rgba(255, 255, 255, 0.9);
+      color: rgba(0, 0, 0, 0.9);
     }
 
     .MuiOutlinedInput-notchedOutline {
-      border-color: rgba(255, 255, 255, 0.87);
+      border-color: rgba(0, 0, 0, 0.87);
       border-width: 1px;
     }
   }
 
   .MuiFormLabel-root.Mui-focused {
-    color: rgba(255, 255, 255, 0.9);
+    color: rgba(0, 0, 0, 0.9);
   }
+}
+
+.MuiListItemIcon-root.MuiListItemIcon-root {
+  color: rgba(0, 0, 0, 0.87);
 }
 
 .Group-column {

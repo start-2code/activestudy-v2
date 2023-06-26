@@ -6,6 +6,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 
 import App from './App';
+import { PageNameProvider } from './hooks/usePageName';
 import { RoleProvider } from './hooks/useRole';
 import reportWebVitals from './reportWebVitals';
 
@@ -16,10 +17,12 @@ root.render(
   <React.StrictMode>
     <BrowserRouter>
       <RoleProvider>
-        <ThemeProvider theme={theme}>
-          <CssBaseline enableColorScheme />
-          <App />
-        </ThemeProvider>
+        <PageNameProvider>
+          <ThemeProvider theme={theme}>
+            <CssBaseline enableColorScheme />
+            <App />
+          </ThemeProvider>
+        </PageNameProvider>
       </RoleProvider>
     </BrowserRouter>
   </React.StrictMode>

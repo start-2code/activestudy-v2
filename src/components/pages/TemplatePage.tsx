@@ -1,21 +1,38 @@
 import AddIcon from '@mui/icons-material/Add';
+import AddBoxIcon from '@mui/icons-material/AddBox';
+import CheckBoxIcon from '@mui/icons-material/CheckBox';
+import Cloud from '@mui/icons-material/Cloud';
+import ContentCopy from '@mui/icons-material/ContentCopy';
+import ContentCut from '@mui/icons-material/ContentCut';
+import ContentPaste from '@mui/icons-material/ContentPaste';
+import RadioButtonCheckedIcon from '@mui/icons-material/RadioButtonChecked';
 import RemoveIcon from '@mui/icons-material/Remove';
 import {
   Box,
   CardActionArea,
   Checkbox,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
   Divider,
   FormControlLabel,
   FormGroup,
   MenuItem,
   Radio,
   RadioGroup,
+  Stack,
   Typography,
   useTheme,
 } from '@mui/material';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import MenuList from '@mui/material/MenuList';
+import Paper from '@mui/material/Paper';
 import Grid from '@mui/material/Unstable_Grid2';
 import { MuiColorInput } from 'mui-color-input';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -23,6 +40,7 @@ import ReactFromJSON from 'react-from-json';
 import { useParams } from 'react-router-dom';
 
 import useEndpoint from '../../hooks/useEndpoint';
+import usePageName from '../../hooks/usePageName';
 import useRole from '../../hooks/useRole';
 import useToolbarElemProps from '../../hooks/useToolbarElemProps';
 import { ResponseData, UploadsResponseData } from '../../types';
@@ -35,8 +53,11 @@ import {
 } from '../../utils/reactFromJSON.utils';
 import AppTextField from '../atoms/AppTextField';
 import ErrorOrLoading from '../atoms/ErrorOrLoading';
+import MenuButton from '../atoms/MenuButton';
 
 const DEFAULT_MINI_PREVIEW_RATIO = 0.22913;
+const OFFSET_TOP = 114;
+const PAGE_WIDTH = 800;
 
 function getSlides(id: string, data: UploadsResponseData | null): string[] {
   const uploads = data?.data;
@@ -49,6 +70,7 @@ export default function TemplatePage() {
   const { id = '' } = useParams();
   const theme = useTheme();
   const { role } = useRole();
+  const { setPageName } = usePageName();
 
   const { data, isLoading, error } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
   const slides = getSlides(id, data);
@@ -57,6 +79,7 @@ export default function TemplatePage() {
   const minisRef = useRef<any>();
   const canvasRef = useRef<any>();
   const [minisRatio, setMinisRatio] = useState<number>(0);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const {
     value: components,
@@ -78,6 +101,10 @@ export default function TemplatePage() {
   const saveComponents = useEndpoint<ResponseData>(`/api/components/${id}`, { method: 'POST' });
 
   useEffect(() => {
+    setPageName(`${role === 'teacher' ? 'Edit Activity: ' : 'Assignment: '} ${templateIdToDateString(id)}`);
+  }, [role, id, setPageName]);
+
+  useEffect(() => {
     if (role === 'teacher' && components && fetchComponents.loadedAt && Date.now() - fetchComponents.loadedAt > 1000) {
       saveComponents.call({ data: components }).then();
     }
@@ -93,7 +120,7 @@ export default function TemplatePage() {
       return;
     }
 
-    setMinisRatio(minisRef.current.offsetWidth / canvasRef.current.offsetWidth);
+    setMinisRatio((minisRef.current.querySelector('img')?.width || 130) / canvasRef.current.offsetWidth);
   });
 
   const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
@@ -147,8 +174,13 @@ export default function TemplatePage() {
 
         patchComponents([...parentPath, controlIndex, 'props', 'checked'], checked);
       },
+      openModal: () => {
+        if (role === 'teacher') {
+          setIsDialogOpen(true);
+        }
+      },
     });
-  }, [patchComponents, selectedSlideIndex, selectedComponentIndex]);
+  }, [role, patchComponents, selectedSlideIndex, selectedComponentIndex]);
 
   useEffect(() => {
     // console.log(`\n-----\n`);
@@ -164,342 +196,412 @@ export default function TemplatePage() {
 
   return (
     <Grid container spacing={2}>
-      <Grid xs={6} alignSelf="center">
-        <h3>
-          {role === 'teacher' ? 'Template for' : 'Assignment for'} {templateIdToDateString(id)}
-        </h3>
+      <Grid xs={12}>
+        <Box display="flex" flexDirection="row" gap={1} justifyContent="start" sx={{ py: 1, minHeight: 52 }}>
+          {role === 'teacher' ? (
+            <MenuButton
+              startIcon={<AddBoxIcon />}
+              label="Insert"
+              items={[
+                {
+                  icon: <CheckBoxIcon />,
+                  label: 'Checkbox / Multiselect',
+                  onClick: () => {
+                    addToArray([selectedSlideIndex], undefined, draggableCheckboxGroupTemplate());
+                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                  },
+                  disabled: fetchComponents.isLoading,
+                },
+                {
+                  icon: <RadioButtonCheckedIcon />,
+                  label: 'Multiple Choice',
+                  onClick: () => {
+                    addToArray([selectedSlideIndex], undefined, draggableRadioGroupTemplate());
+                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                  },
+                  disabled: fetchComponents.isLoading,
+                },
+              ]}
+            />
+          ) : null}
+
+          <ErrorOrLoading
+            error={error || fetchComponents.error || saveComponents.error}
+            isLoading={isLoading || fetchComponents.isLoading}
+          />
+        </Box>
       </Grid>
-
-      <Grid xs={4}>
-        {role === 'teacher' && !fetchComponents.isLoading ? (
-          <Box display="flex" flexDirection="row" gap={1} justifyContent="end">
-            <Card
-              sx={{ display: 'inline-block' }}
-              onClick={(event: any) => {
-                addToArray([selectedSlideIndex], undefined, draggableRadioGroupTemplate());
-
-                setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
-
-                event.stopPropagation();
-                event.preventDefault();
-              }}
-            >
-              <CardActionArea sx={{ px: 1 }}>
-                <RadioGroup>
-                  <FormControlLabel
-                    control={<Radio readOnly checked={true} size="small" />}
-                    label="Radio"
-                    sx={{ mr: 1 }}
-                  />
-                </RadioGroup>
-              </CardActionArea>
-            </Card>
-
-            <Card
-              sx={{ display: 'inline-block' }}
-              onClick={(event: any) => {
-                addToArray([selectedSlideIndex], undefined, draggableCheckboxGroupTemplate());
-                setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
-
-                event.stopPropagation();
-                event.preventDefault();
-              }}
-            >
-              <CardActionArea sx={{ px: 1 }}>
-                <FormGroup>
-                  <FormControlLabel
-                    control={<Checkbox checked={true} size="small" />}
-                    label="Checkbox"
-                    sx={{ mr: 1 }}
-                  />
-                </FormGroup>
-              </CardActionArea>
-            </Card>
-          </Box>
-        ) : null}
-      </Grid>
-
-      <Grid xs={2} />
-
-      {role === 'teacher' ? (
-        <Grid xs={12}>
-          <Divider />
-        </Grid>
-      ) : null}
 
       <Grid xs={12}>
-        <ErrorOrLoading
-          error={error || fetchComponents.error || saveComponents.error}
-          isLoading={isLoading || fetchComponents.isLoading}
-        />
+        <Stack spacing={1} direction="row" sx={{ maxWidth: 'calc(100vw - 16px)' }}>
+          <Box sx={{ maxHeight: `calc(100vh - ${OFFSET_TOP}px)`, overflowY: 'scroll', overflowX: 'auto' }}>
+            <Box
+              ref={minisRef}
+              gap={1}
+              display="flex"
+              flexDirection="column"
+              sx={{ width: 220, minWidth: 220, height: 'auto', flex: '1 1 auto' }}
+            >
+              {slides?.length
+                ? slides.map((slide, i) => (
+                    <Box
+                      key={slide}
+                      onClick={() => {
+                        setSelectedSlideIndex(i);
+                        setSelectedComponentIndex(-1);
+                      }}
+                      sx={{
+                        background: i === selectedSlideIndex ? 'rgb(253, 247, 230)' : 'transparent',
+                        height: 200,
+                        p: 1,
+                        position: 'relative',
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          p: 1,
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          display: 'flex',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Box sx={{ position: 'absolute', left: 0, top: 0, fontSize: 12, p: 1 }}>{i + 1}</Box>
+
+                        <img
+                          src={slide}
+                          alt={slide}
+                          style={{
+                            position: 'absolute',
+                            height: 'calc(100% - 16px)',
+                            border: `2px solid ${i === selectedSlideIndex ? '#eda912' : 'lightgray'}`,
+                            borderRadius: 4,
+                          }}
+                        />
+                      </Box>
+
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          p: 1,
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          display: 'flex',
+                          justifyContent: 'center',
+                          paddingLeft: 'calc((220px - (100% - 16px) / 1.414) / 2)',
+                          paddingRight: 'calc((220px - (100% - 16px) / 1.414) / 2)',
+                        }}
+                      >
+                        <div
+                          style={{
+                            zoom: minisRatio || DEFAULT_MINI_PREVIEW_RATIO,
+                            position: 'relative',
+                            width: '100%',
+                          }}
+                        >
+                          <ReactFromJSON entry={components[i]} mapping={componentMappingMini} />
+                        </div>
+                      </Box>
+                    </Box>
+                  ))
+                : null}
+            </Box>
+          </Box>
+
+          <Box
+            display="flex"
+            sx={{
+              height: 'auto',
+              border: '1px solid #000',
+              backgroundColor: '#ddd',
+              maxHeight: `calc(100vh - ${OFFSET_TOP}px)`,
+              overflowY: 'scroll',
+              overflowX: 'auto',
+              flex: '1 100 auto',
+              position: 'relative',
+              justifyContent: 'center',
+            }}
+          >
+            {slides?.length ? (
+              <Box
+                ref={canvasRef}
+                display="inline-flex"
+                sx={{ width: PAGE_WIDTH, minWidth: PAGE_WIDTH, height: PAGE_WIDTH * 1.4141, position: 'relative' }}
+              >
+                <img
+                  src={slides?.[selectedSlideIndex]}
+                  alt={slides?.[selectedSlideIndex]}
+                  onClick={() => setSelectedComponentIndex(-1)}
+                  style={{ width: PAGE_WIDTH, height: PAGE_WIDTH * 1.4141 }}
+                />
+
+                <ReactFromJSON entry={components[selectedSlideIndex]} mapping={componentMapping} />
+              </Box>
+            ) : null}
+          </Box>
+        </Stack>
       </Grid>
 
-      <Grid
-        xs={role === 'teacher' ? 2 : 3}
-        sx={{ maxHeight: 'calc(100vh - 165px)', overflowY: 'scroll', overflowX: 'hidden' }}
-      >
-        <Box ref={minisRef} gap={1} display="flex" flexDirection="column" sx={{ height: 'auto' }}>
-          {slides?.length
-            ? slides.map((slide, i) => (
-                <Card
-                  key={slide}
-                  style={{
-                    border: `1px solid ${i === selectedSlideIndex ? theme.palette.primary.main : 'transparent'}`,
-                  }}
-                >
-                  <CardActionArea
-                    onClick={() => {
-                      setSelectedSlideIndex(i);
-                      setSelectedComponentIndex(-1);
-                    }}
-                  >
-                    <img src={slide} width="100%" alt={slide} />
+      <Dialog open={isDialogOpen} onClose={() => setIsDialogOpen(false)}>
+        <DialogTitle>Edit element</DialogTitle>
+        <DialogContent sx={{ overflow: 'visible' }}>
+          <DialogContentText sx={{ overflow: 'visible' }}>
+            <Box gap={2} display="flex" flexDirection="column" sx={{ height: 'auto' }}>
+              {selectedComponentIndex !== -1 && (
+                <Grid container spacing={2}>
+                  <Grid xs={6}>
+                    <AppTextField
+                      label="x"
+                      type="number"
+                      {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'x'], {
+                        postProcessor: parseInt,
+                      })}
+                    />
+                  </Grid>
 
-                    <div style={{ zoom: minisRatio || DEFAULT_MINI_PREVIEW_RATIO }}>
-                      <ReactFromJSON entry={components[i]} mapping={componentMappingMini} />
-                    </div>
-                  </CardActionArea>
-                </Card>
-              ))
-            : null}
-        </Box>
-      </Grid>
+                  <Grid xs={6}>
+                    <AppTextField
+                      label="y"
+                      type="number"
+                      {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'y'], {
+                        postProcessor: parseInt,
+                      })}
+                    />
+                  </Grid>
 
-      {role === 'student' ? <Grid xs={1} /> : null}
-
-      <Grid xs={8} sx={{ maxHeight: 'calc(100vh - 165px)', overflowY: 'scroll', overflowX: 'hidden' }}>
-        <Box ref={canvasRef} display="flex" flexDirection="column" gap={1} sx={{ height: 'auto' }}>
-          {slides?.length ? (
-            <Card sx={{ position: 'relative' }}>
-              <img
-                src={slides?.[selectedSlideIndex]}
-                width="100%"
-                alt={slides?.[selectedSlideIndex]}
-                onClick={() => setSelectedComponentIndex(-1)}
-              />
-
-              <ReactFromJSON entry={components[selectedSlideIndex]} mapping={componentMapping} />
-            </Card>
-          ) : null}
-        </Box>
-      </Grid>
-
-      {role === 'teacher' ? (
-        <Grid xs={2} sx={{ maxHeight: 'calc(100vh - 165px)', overflowY: 'scroll', overflowX: 'hidden' }}>
-          <Box gap={2} display="flex" flexDirection="column" sx={{ height: 'auto' }}>
-            {selectedComponentIndex !== -1 && (
-              <>
-                <AppTextField
-                  label="x"
-                  type="number"
-                  {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'x'], {
-                    postProcessor: parseInt,
-                  })}
-                />
-                <AppTextField
-                  label="y"
-                  type="number"
-                  {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'y'], {
-                    postProcessor: parseInt,
-                  })}
-                />
-
-                <MuiColorInput
-                  label="background colour"
-                  size="small"
-                  format="hex8"
-                  {...getToolbarElemProps([
-                    selectedSlideIndex,
-                    selectedComponentIndex,
-                    'props',
-                    'children',
-                    'props',
-                    'sx',
-                    'backgroundColor',
-                  ])}
-                />
-
-                <AppTextField
-                  label="scale (%)"
-                  type="number"
-                  value={Math.round(
-                    (getComponents([
-                      selectedSlideIndex,
-                      selectedComponentIndex,
-                      'props',
-                      'children',
-                      'props',
-                      'children',
-                      0,
-                      'props',
-                      'sx',
-                      'zoom',
-                    ]) || 1) * 100
-                  )}
-                  onChange={(event: any) => {
-                    const value = event?.target?.value;
-                    setZoom(selectedComponentIndex, Math.round(parseInt(value)) / 100);
-                  }}
-                />
-
-                <Divider />
-
-                <AppTextField
-                  label="items gap"
-                  type="number"
-                  {...getToolbarElemProps(
-                    [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'gap'],
-                    { postProcessor: parseInt }
-                  )}
-                />
-
-                <AppTextField
-                  label="offset left"
-                  type="number"
-                  {...getToolbarElemProps(
-                    [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pl'],
-                    { postProcessor: parseInt }
-                  )}
-                />
-
-                <AppTextField
-                  label="offset top"
-                  type="number"
-                  {...getToolbarElemProps(
-                    [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pt'],
-                    { postProcessor: parseInt }
-                  )}
-                />
-
-                <AppTextField
-                  label="offset right"
-                  type="number"
-                  {...getToolbarElemProps(
-                    [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pr'],
-                    { postProcessor: parseInt }
-                  )}
-                />
-
-                <AppTextField
-                  label="offset bottom"
-                  type="number"
-                  {...getToolbarElemProps(
-                    [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pb'],
-                    { postProcessor: parseInt }
-                  )}
-                />
-
-                <Divider />
-
-                <AppTextField
-                  select
-                  label="Orientation"
-                  {...getToolbarElemProps(
-                    [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'row'],
-                    { preProcessor: (value: boolean) => (value ? 1 : 0), postProcessor: Boolean }
-                  )}
-                >
-                  <MenuItem value={1}>Row</MenuItem>
-                  <MenuItem value={0}>Column</MenuItem>
-                </AppTextField>
-
-                <Divider />
-
-                <Typography>Labels</Typography>
-
-                {components?.[selectedSlideIndex]?.[selectedComponentIndex]?.props?.children?.props?.children?.map(
-                  (elem: Record<string, any>, i: number, elements: any[]) => (
-                    <Box display="flex" flexDirection="row" gap={1} alignItems="center" key={i}>
-                      <AppTextField
-                        {...getToolbarElemProps([
+                  <Grid xs={6}>
+                    <MuiColorInput
+                      fullWidth
+                      label="background colour"
+                      size="small"
+                      format="hex8"
+                      {...getToolbarElemProps([
+                        selectedSlideIndex,
+                        selectedComponentIndex,
+                        'props',
+                        'children',
+                        'props',
+                        'sx',
+                        'backgroundColor',
+                      ])}
+                    />
+                  </Grid>
+                  <Grid xs={6}>
+                    <AppTextField
+                      label="scale (%)"
+                      type="number"
+                      value={Math.round(
+                        (getComponents([
                           selectedSlideIndex,
                           selectedComponentIndex,
                           'props',
                           'children',
                           'props',
                           'children',
-                          i,
+                          0,
                           'props',
-                          'label',
-                        ])}
-                      />
+                          'sx',
+                          'zoom',
+                        ]) || 1) * 100
+                      )}
+                      onChange={(event: any) => {
+                        const value = event?.target?.value;
+                        setZoom(selectedComponentIndex, Math.round(parseInt(value)) / 100);
+                      }}
+                    />
+                  </Grid>
 
-                      {elements.length > 1 ? (
-                        <IconButton
-                          size="small"
-                          color="error"
-                          onClick={() => {
-                            removeFromArray(
-                              [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'],
-                              i
-                            );
+                  <Grid xs={12}>
+                    <Divider />
+                  </Grid>
 
-                            reassignControlValues({
-                              getValue: getComponents,
-                              patchValue: patchComponents,
-                              parentPath: [
-                                selectedSlideIndex,
-                                selectedComponentIndex,
-                                'props',
-                                'children',
-                                'props',
-                                'children',
-                              ],
-                            });
-                          }}
-                        >
-                          <RemoveIcon fontSize="small" />
-                        </IconButton>
-                      ) : null}
+                  <Grid xs={6}>
+                    <AppTextField
+                      label="offset left"
+                      type="number"
+                      {...getToolbarElemProps(
+                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pl'],
+                        { postProcessor: parseInt }
+                      )}
+                    />
+                  </Grid>
 
-                      <IconButton
-                        size="small"
-                        color="success"
-                        onClick={() => {
-                          addToArray(
-                            [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'],
-                            i
-                          );
+                  <Grid xs={6}>
+                    <AppTextField
+                      label="offset top"
+                      type="number"
+                      {...getToolbarElemProps(
+                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pt'],
+                        { postProcessor: parseInt }
+                      )}
+                    />
+                  </Grid>
+                  <Grid xs={6}>
+                    <AppTextField
+                      label="offset right"
+                      type="number"
+                      {...getToolbarElemProps(
+                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pr'],
+                        { postProcessor: parseInt }
+                      )}
+                    />
+                  </Grid>
 
-                          reassignControlValues({
-                            getValue: getComponents,
-                            patchValue: patchComponents,
-                            parentPath: [
+                  <Grid xs={6}>
+                    <AppTextField
+                      label="offset bottom"
+                      type="number"
+                      {...getToolbarElemProps(
+                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pb'],
+                        { postProcessor: parseInt }
+                      )}
+                    />
+                  </Grid>
+                  <Grid xs={6}>
+                    <AppTextField
+                      label="items gap"
+                      type="number"
+                      {...getToolbarElemProps(
+                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'gap'],
+                        { postProcessor: parseInt }
+                      )}
+                    />
+                  </Grid>
+                  <Grid xs={6}>
+                    <AppTextField
+                      select
+                      label="Orientation"
+                      {...getToolbarElemProps(
+                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'row'],
+                        { preProcessor: (value: boolean) => (value ? 1 : 0), postProcessor: Boolean }
+                      )}
+                    >
+                      <MenuItem value={1}>Row</MenuItem>
+                      <MenuItem value={0}>Column</MenuItem>
+                    </AppTextField>
+                  </Grid>
+                  <Grid xs={12}>
+                    <Divider />
+                  </Grid>
+                  <Grid xs={12}>
+                    <Typography>Labels</Typography>
+                  </Grid>
+                  <Grid xs={12} display="flex" flexDirection="column" gap={1}>
+                    {components?.[selectedSlideIndex]?.[selectedComponentIndex]?.props?.children?.props?.children?.map(
+                      (elem: Record<string, any>, i: number, elements: any[]) => (
+                        <Box display="flex" flexDirection="row" gap={1} alignItems="center" key={i}>
+                          <AppTextField
+                            {...getToolbarElemProps([
                               selectedSlideIndex,
                               selectedComponentIndex,
                               'props',
                               'children',
                               'props',
                               'children',
-                            ],
-                          });
-                        }}
-                      >
-                        <AddIcon fontSize="small" />
-                      </IconButton>
-                    </Box>
-                  )
-                )}
+                              i,
+                              'props',
+                              'label',
+                            ])}
+                          />
 
-                <Divider />
+                          {elements.length > 1 ? (
+                            <IconButton
+                              size="small"
+                              color="error"
+                              onClick={() => {
+                                removeFromArray(
+                                  [
+                                    selectedSlideIndex,
+                                    selectedComponentIndex,
+                                    'props',
+                                    'children',
+                                    'props',
+                                    'children',
+                                  ],
+                                  i
+                                );
 
-                <Button
-                  variant="outlined"
-                  color="error"
-                  size="small"
-                  fullWidth
-                  onClick={() => {
-                    removeFromArray([selectedSlideIndex], selectedComponentIndex);
-                    setSelectedComponentIndex(-1);
-                  }}
-                >
-                  Delete
-                </Button>
-              </>
-            )}
-          </Box>
-        </Grid>
-      ) : null}
+                                reassignControlValues({
+                                  getValue: getComponents,
+                                  patchValue: patchComponents,
+                                  parentPath: [
+                                    selectedSlideIndex,
+                                    selectedComponentIndex,
+                                    'props',
+                                    'children',
+                                    'props',
+                                    'children',
+                                  ],
+                                });
+                              }}
+                            >
+                              <RemoveIcon fontSize="small" />
+                            </IconButton>
+                          ) : null}
+
+                          <IconButton
+                            size="small"
+                            color="success"
+                            onClick={() => {
+                              addToArray(
+                                [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'],
+                                i
+                              );
+
+                              reassignControlValues({
+                                getValue: getComponents,
+                                patchValue: patchComponents,
+                                parentPath: [
+                                  selectedSlideIndex,
+                                  selectedComponentIndex,
+                                  'props',
+                                  'children',
+                                  'props',
+                                  'children',
+                                ],
+                              });
+                            }}
+                          >
+                            <AddIcon fontSize="small" />
+                          </IconButton>
+                        </Box>
+                      )
+                    )}
+                  </Grid>
+                </Grid>
+              )}
+            </Box>
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Grid container spacing={2} width="100%">
+            <Grid xs={4}>
+              <Button
+                variant="outlined"
+                color="error"
+                size="small"
+                fullWidth
+                onClick={() => {
+                  removeFromArray([selectedSlideIndex], selectedComponentIndex);
+                  setSelectedComponentIndex(-1);
+                  setIsDialogOpen(false);
+                }}
+              >
+                Delete Element
+              </Button>
+            </Grid>
+
+            <Grid xs={8} display="flex" justifyContent="end">
+              <Button onClick={() => setIsDialogOpen(false)}>Done</Button>
+            </Grid>
+          </Grid>
+        </DialogActions>
+      </Dialog>
     </Grid>
   );
 }
