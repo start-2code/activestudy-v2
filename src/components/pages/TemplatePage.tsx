@@ -262,6 +262,10 @@ export default function TemplatePage() {
                       onClick={() => {
                         setSelectedSlideIndex(i);
                         setSelectedComponentIndex(-1);
+
+                        setTimeout(() => {
+                          canvasParentRef?.current.scrollTo(0, 0);
+                        });
                       }}
                       sx={{
                         background: i === selectedSlideIndex ? 'rgb(253, 247, 230)' : 'transparent',
