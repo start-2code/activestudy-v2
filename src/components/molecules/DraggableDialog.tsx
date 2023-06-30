@@ -19,9 +19,10 @@ function PaperComponent(props: PaperProps) {
 
 interface Props extends DialogProps {
   title: string;
+  hasMinimize?: boolean;
 }
 
-export default function DraggableDialog({ title, sx, children, ...props }: Props) {
+export default function DraggableDialog({ title, sx, hasMinimize, children, ...props }: Props) {
   const [isMinimized, setIsMinimized] = useState(false);
 
   return (
@@ -37,10 +38,12 @@ export default function DraggableDialog({ title, sx, children, ...props }: Props
       }}
       {...props}
     >
-      <DialogTitle display="flex" alignItems="center" sx={{ p: 1, backgroundColor: '#0c1d41', color: 'white' }}>
-        <IconButton sx={{ mr: 1, color: 'white' }} onClick={() => setIsMinimized((prevValue) => !prevValue)}>
-          {isMinimized ? <AddBoxIcon /> : <IndeterminateCheckBoxIcon />}
-        </IconButton>
+      <DialogTitle display="flex" alignItems="center" sx={{ py: 1, px: 2, backgroundColor: '#0c1d41', color: 'white' }}>
+        {hasMinimize ? (
+          <IconButton sx={{ mr: 1, color: 'white' }} onClick={() => setIsMinimized((prevValue) => !prevValue)}>
+            {isMinimized ? <AddBoxIcon /> : <IndeterminateCheckBoxIcon />}
+          </IconButton>
+        ) : null}
         <span>{title}</span>
       </DialogTitle>
       {isMinimized ? null : children}

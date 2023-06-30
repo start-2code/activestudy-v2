@@ -1,15 +1,36 @@
+import AddIcon from '@mui/icons-material/Add';
+import AddBoxIcon from '@mui/icons-material/AddBox';
 import HomeIcon from '@mui/icons-material/Home';
-import { AppBar, Box, Container, IconButton, Toolbar } from '@mui/material';
+import IndeterminateCheckBoxIcon from '@mui/icons-material/IndeterminateCheckBox';
+import ModeEditIcon from '@mui/icons-material/ModeEdit';
+import RemoveIcon from '@mui/icons-material/Remove';
+import {
+  AppBar,
+  Box,
+  Container,
+  DialogActions,
+  DialogContent,
+  Divider,
+  IconButton,
+  Toolbar,
+  Typography,
+} from '@mui/material';
+import Button from '@mui/material/Button';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Select, { SelectChangeEvent } from '@mui/material/Select';
 import Grid from '@mui/material/Unstable_Grid2';
+import { MuiColorInput } from 'mui-color-input';
 import React, { useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 
 import usePageName from '../../hooks/usePageName';
 import useRole, { Role } from '../../hooks/useRole';
+import { reassignControlValues } from '../../utils/reactFromJSON.utils';
+import AppTextField from '../atoms/AppTextField';
+import DraggableDialog from './DraggableDialog';
+import EditableActivityName from './EditableActivityName';
 
 interface Props {
   children?: any;
@@ -17,7 +38,7 @@ interface Props {
 
 export default function AppFrame({ children }: Props) {
   const { role, setRole } = useRole();
-  const { pageName } = usePageName();
+  const { pagePrefix, pageName } = usePageName();
 
   return (
     <Box sx={{ display: 'flex' }}>
@@ -32,7 +53,11 @@ export default function AppFrame({ children }: Props) {
                   </IconButton>
                 </NavLink>
 
-                <h4>{pageName || 'Active Study'}</h4>
+                <h4>
+                  <span>{pagePrefix || 'Active Study'}</span>{' '}
+                  <span style={{ fontWeight: 'normal' }}>{pageName || ''}</span>
+                  <EditableActivityName />
+                </h4>
               </Grid>
               <Grid xs={6} display="flex" justifyContent="end" gap={2} alignItems="center">
                 {role ? (

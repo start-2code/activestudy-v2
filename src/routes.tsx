@@ -16,7 +16,7 @@ const routes: Route[] = [
     element: <HomePage />,
   },
   {
-    title: 'Home',
+    title: 'Activity',
     path: '/uploads/:id',
     element: <TemplatePage />,
   },

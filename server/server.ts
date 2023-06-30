@@ -104,6 +104,31 @@ app.get('/api/uploads', async (req, res) => {
   res.json({ success: true, data: uploads });
 });
 
+app.post('/api/uploads/:id', async (req, res) => {
+  const id = req?.params?.id;
+  const nextId = req?.body?.nextId;
+
+  console.log(`POST /api/uploads/${id}`);
+
+  if (!nextId) {
+    res.status(400).json({ success: false, error: 'nextId body parameter is not found' });
+    return;
+  }
+
+  const oldDirPath = path.join(UPLOADS_DIR, id);
+  const newDirPath = path.join(UPLOADS_DIR, nextId);
+
+  if (fs.existsSync(newDirPath)) {
+    res.status(400).json({ success: false, error: 'Activity with this name already exists' });
+    return;
+  }
+
+  fs.mkdirSync(oldDirPath, { recursive: true });
+  fs.renameSync(oldDirPath, newDirPath);
+
+  res.json({ success: true });
+});
+
 app.get('/api/components/:id', async (req, res) => {
   const id = req?.params?.id;
 

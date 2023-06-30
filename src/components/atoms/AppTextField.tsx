@@ -1,9 +1,16 @@
 import { TextField, TextFieldProps } from '@mui/material';
+import { BaseTextFieldProps, OutlinedTextFieldProps, TextFieldVariants } from '@mui/material/TextField/TextField';
 import React from 'react';
 
-export default function AppTextField(props: TextFieldProps) {
+interface Props extends Omit<OutlinedTextFieldProps, 'variant'> {
+  variant?: TextFieldVariants;
+  maxLength?: number;
+}
+
+export default function AppTextField(props: Props) {
   return (
     <TextField
+      // @ts-ignore
       variant="outlined"
       size="small"
       fullWidth

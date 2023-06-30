@@ -66,9 +66,8 @@ const defaultComponents: Record<string, any>[][] = [[]];
 
 export default function TemplatePage() {
   const { id = '' } = useParams();
-  const theme = useTheme();
   const { role } = useRole();
-  const { setPageName } = usePageName();
+  const { setPageName, setPagePrefix } = usePageName();
   const windowSize = useWindowSize();
 
   const { data, isLoading, error } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
@@ -110,8 +109,9 @@ export default function TemplatePage() {
   }, [windowSize]);
 
   useEffect(() => {
-    setPageName(`${role === 'teacher' ? 'Edit Activity: ' : 'Assignment: '} ${templateIdToDateString(id)}`);
-  }, [role, id, setPageName]);
+    setPagePrefix(role === 'teacher' ? 'Edit Activity: ' : 'Assignment: ');
+    setPageName(id);
+  }, [role, id, setPageName, setPagePrefix]);
 
   useEffect(() => {
     if (role === 'teacher' && components && fetchComponents.loadedAt && Date.now() - fetchComponents.loadedAt > 1000) {
@@ -361,7 +361,12 @@ export default function TemplatePage() {
         </Stack>
       </Grid>
 
-      <DraggableDialog title="Edit element" open={isDialogOpen} onClose={() => setIsDialogOpen(false)}>
+      <DraggableDialog
+        title="Edit element"
+        hasMinimize={true}
+        open={isDialogOpen}
+        onClose={() => setIsDialogOpen(false)}
+      >
         <DialogContent sx={{ overflow: 'visible' }}>
           <Box gap={2} display="flex" flexDirection="column" sx={{ height: 'auto', pt: 3 }}>
             {selectedComponentIndex !== -1 && (

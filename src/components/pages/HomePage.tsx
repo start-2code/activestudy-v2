@@ -17,16 +17,10 @@ export default function HomePage() {
   const navigate = useNavigate();
   const { role } = useRole();
 
-  const { setPageName } = usePageName();
-
-  useEffect(() => {
-    setPageName('Active Study');
-  }, []);
-
   const uploads = data?.data;
   const dirsList = uploads?.map(({ dir, files }) => {
     return {
-      label: templateIdToDateString(dir),
+      label: `${dir}, ${templateIdToDateString(dir)}`,
       url: dir,
       filesCount: files.length,
     };
