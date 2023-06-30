@@ -54,6 +54,7 @@ import {
 import AppTextField from '../atoms/AppTextField';
 import ErrorOrLoading from '../atoms/ErrorOrLoading';
 import MenuButton from '../atoms/MenuButton';
+import DraggableDialog from '../molecules/DraggableDialog';
 
 const DEFAULT_MINI_PREVIEW_RATIO = 0.22913;
 const OFFSET_TOP = 114;
@@ -347,7 +348,7 @@ export default function TemplatePage() {
         </Stack>
       </Grid>
 
-      <Dialog open={isDialogOpen} onClose={() => setIsDialogOpen(false)}>
+      <DraggableDialog open={isDialogOpen} onClose={() => setIsDialogOpen(false)}>
         <DialogTitle>Edit element</DialogTitle>
         <DialogContent sx={{ overflow: 'visible' }}>
           <DialogContentText sx={{ overflow: 'visible' }}>
@@ -601,7 +602,7 @@ export default function TemplatePage() {
             </Grid>
           </Grid>
         </DialogActions>
-      </Dialog>
+      </DraggableDialog>
     </Grid>
   );
 }
