@@ -138,3 +138,12 @@ a:focus {
     padding-right: 8px;
   }
 }
+
+.MuiDialog-container.MuiDialog-container {
+  align-items: start;
+  padding-top: 48px;
+}
+
+.MuiBackdrop-root.MuiBackdrop-root {
+  background-color: rgba(0, 0, 0, 0.25);
+}

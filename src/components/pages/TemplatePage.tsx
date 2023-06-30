@@ -1,10 +1,6 @@
 import AddIcon from '@mui/icons-material/Add';
 import AddBoxIcon from '@mui/icons-material/AddBox';
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
-import Cloud from '@mui/icons-material/Cloud';
-import ContentCopy from '@mui/icons-material/ContentCopy';
-import ContentCut from '@mui/icons-material/ContentCut';
-import ContentPaste from '@mui/icons-material/ContentPaste';
 import RadioButtonCheckedIcon from '@mui/icons-material/RadioButtonChecked';
 import RemoveIcon from '@mui/icons-material/Remove';
 import {
@@ -365,208 +361,172 @@ export default function TemplatePage() {
         </Stack>
       </Grid>
 
-      <DraggableDialog open={isDialogOpen} onClose={() => setIsDialogOpen(false)}>
-        <DialogTitle>Edit element</DialogTitle>
+      <DraggableDialog title="Edit element" open={isDialogOpen} onClose={() => setIsDialogOpen(false)}>
         <DialogContent sx={{ overflow: 'visible' }}>
-          <DialogContentText sx={{ overflow: 'visible' }}>
-            <Box gap={2} display="flex" flexDirection="column" sx={{ height: 'auto' }}>
-              {selectedComponentIndex !== -1 && (
-                <Grid container spacing={2}>
-                  <Grid xs={6}>
-                    <AppTextField
-                      label="x"
-                      type="number"
-                      {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'x'], {
-                        postProcessor: parseInt,
-                      })}
-                    />
-                  </Grid>
+          <Box gap={2} display="flex" flexDirection="column" sx={{ height: 'auto', pt: 3 }}>
+            {selectedComponentIndex !== -1 && (
+              <Grid container spacing={2}>
+                <Grid xs={6}>
+                  <AppTextField
+                    label="x"
+                    type="number"
+                    {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'x'], {
+                      postProcessor: parseInt,
+                    })}
+                  />
+                </Grid>
 
-                  <Grid xs={6}>
-                    <AppTextField
-                      label="y"
-                      type="number"
-                      {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'y'], {
-                        postProcessor: parseInt,
-                      })}
-                    />
-                  </Grid>
+                <Grid xs={6}>
+                  <AppTextField
+                    label="y"
+                    type="number"
+                    {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'y'], {
+                      postProcessor: parseInt,
+                    })}
+                  />
+                </Grid>
 
-                  <Grid xs={6}>
-                    <MuiColorInput
-                      fullWidth
-                      label="background colour"
-                      size="small"
-                      format="hex8"
-                      {...getToolbarElemProps([
+                <Grid xs={6}>
+                  <MuiColorInput
+                    fullWidth
+                    label="background colour"
+                    size="small"
+                    format="hex8"
+                    {...getToolbarElemProps([
+                      selectedSlideIndex,
+                      selectedComponentIndex,
+                      'props',
+                      'children',
+                      'props',
+                      'sx',
+                      'backgroundColor',
+                    ])}
+                  />
+                </Grid>
+                <Grid xs={6}>
+                  <AppTextField
+                    label="scale (%)"
+                    type="number"
+                    value={Math.round(
+                      (getComponents([
                         selectedSlideIndex,
                         selectedComponentIndex,
                         'props',
                         'children',
                         'props',
+                        'children',
+                        0,
+                        'props',
                         'sx',
-                        'backgroundColor',
-                      ])}
-                    />
-                  </Grid>
-                  <Grid xs={6}>
-                    <AppTextField
-                      label="scale (%)"
-                      type="number"
-                      value={Math.round(
-                        (getComponents([
-                          selectedSlideIndex,
-                          selectedComponentIndex,
-                          'props',
-                          'children',
-                          'props',
-                          'children',
-                          0,
-                          'props',
-                          'sx',
-                          'zoom',
-                        ]) || 1) * 100
-                      )}
-                      onChange={(event: any) => {
-                        const value = event?.target?.value;
-                        setZoom(selectedComponentIndex, Math.round(parseInt(value)) / 100);
-                      }}
-                    />
-                  </Grid>
+                        'zoom',
+                      ]) || 1) * 100
+                    )}
+                    onChange={(event: any) => {
+                      const value = event?.target?.value;
+                      setZoom(selectedComponentIndex, Math.round(parseInt(value)) / 100);
+                    }}
+                  />
+                </Grid>
 
-                  <Grid xs={12}>
-                    <Divider />
-                  </Grid>
+                <Grid xs={12}>
+                  <Divider />
+                </Grid>
 
-                  <Grid xs={6}>
-                    <AppTextField
-                      label="offset left"
-                      type="number"
-                      {...getToolbarElemProps(
-                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pl'],
-                        { postProcessor: parseInt }
-                      )}
-                    />
-                  </Grid>
+                <Grid xs={6}>
+                  <AppTextField
+                    label="offset left"
+                    type="number"
+                    {...getToolbarElemProps(
+                      [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pl'],
+                      { postProcessor: parseInt }
+                    )}
+                  />
+                </Grid>
 
-                  <Grid xs={6}>
-                    <AppTextField
-                      label="offset top"
-                      type="number"
-                      {...getToolbarElemProps(
-                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pt'],
-                        { postProcessor: parseInt }
-                      )}
-                    />
-                  </Grid>
-                  <Grid xs={6}>
-                    <AppTextField
-                      label="offset right"
-                      type="number"
-                      {...getToolbarElemProps(
-                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pr'],
-                        { postProcessor: parseInt }
-                      )}
-                    />
-                  </Grid>
+                <Grid xs={6}>
+                  <AppTextField
+                    label="offset top"
+                    type="number"
+                    {...getToolbarElemProps(
+                      [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pt'],
+                      { postProcessor: parseInt }
+                    )}
+                  />
+                </Grid>
+                <Grid xs={6}>
+                  <AppTextField
+                    label="offset right"
+                    type="number"
+                    {...getToolbarElemProps(
+                      [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pr'],
+                      { postProcessor: parseInt }
+                    )}
+                  />
+                </Grid>
 
-                  <Grid xs={6}>
-                    <AppTextField
-                      label="offset bottom"
-                      type="number"
-                      {...getToolbarElemProps(
-                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pb'],
-                        { postProcessor: parseInt }
-                      )}
-                    />
-                  </Grid>
-                  <Grid xs={6}>
-                    <AppTextField
-                      label="items gap"
-                      type="number"
-                      {...getToolbarElemProps(
-                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'gap'],
-                        { postProcessor: parseInt }
-                      )}
-                    />
-                  </Grid>
-                  <Grid xs={6}>
-                    <AppTextField
-                      select
-                      label="Orientation"
-                      {...getToolbarElemProps(
-                        [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'row'],
-                        { preProcessor: (value: boolean) => (value ? 1 : 0), postProcessor: Boolean }
-                      )}
-                    >
-                      <MenuItem value={1}>Row</MenuItem>
-                      <MenuItem value={0}>Column</MenuItem>
-                    </AppTextField>
-                  </Grid>
-                  <Grid xs={12}>
-                    <Divider />
-                  </Grid>
-                  <Grid xs={12}>
-                    <Typography>Labels</Typography>
-                  </Grid>
-                  <Grid xs={12} display="flex" flexDirection="column" gap={1}>
-                    {components?.[selectedSlideIndex]?.[selectedComponentIndex]?.props?.children?.props?.children?.map(
-                      (elem: Record<string, any>, i: number, elements: any[]) => (
-                        <Box display="flex" flexDirection="row" gap={1} alignItems="center" key={i}>
-                          <AppTextField
-                            {...getToolbarElemProps([
-                              selectedSlideIndex,
-                              selectedComponentIndex,
-                              'props',
-                              'children',
-                              'props',
-                              'children',
-                              i,
-                              'props',
-                              'label',
-                            ])}
-                          />
+                <Grid xs={6}>
+                  <AppTextField
+                    label="offset bottom"
+                    type="number"
+                    {...getToolbarElemProps(
+                      [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pb'],
+                      { postProcessor: parseInt }
+                    )}
+                  />
+                </Grid>
+                <Grid xs={6}>
+                  <AppTextField
+                    label="items gap"
+                    type="number"
+                    {...getToolbarElemProps(
+                      [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'gap'],
+                      { postProcessor: parseInt }
+                    )}
+                  />
+                </Grid>
+                <Grid xs={6}>
+                  <AppTextField
+                    select
+                    label="Orientation"
+                    {...getToolbarElemProps(
+                      [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'row'],
+                      { preProcessor: (value: boolean) => (value ? 1 : 0), postProcessor: Boolean }
+                    )}
+                  >
+                    <MenuItem value={1}>Row</MenuItem>
+                    <MenuItem value={0}>Column</MenuItem>
+                  </AppTextField>
+                </Grid>
+                <Grid xs={12}>
+                  <Divider />
+                </Grid>
+                <Grid xs={12}>
+                  <Typography>Labels</Typography>
+                </Grid>
+                <Grid xs={12} display="flex" flexDirection="column" gap={1}>
+                  {components?.[selectedSlideIndex]?.[selectedComponentIndex]?.props?.children?.props?.children?.map(
+                    (elem: Record<string, any>, i: number, elements: any[]) => (
+                      <Box display="flex" flexDirection="row" gap={1} alignItems="center" key={i}>
+                        <AppTextField
+                          {...getToolbarElemProps([
+                            selectedSlideIndex,
+                            selectedComponentIndex,
+                            'props',
+                            'children',
+                            'props',
+                            'children',
+                            i,
+                            'props',
+                            'label',
+                          ])}
+                        />
 
-                          {elements.length > 1 ? (
-                            <IconButton
-                              size="small"
-                              color="error"
-                              onClick={() => {
-                                removeFromArray(
-                                  [
-                                    selectedSlideIndex,
-                                    selectedComponentIndex,
-                                    'props',
-                                    'children',
-                                    'props',
-                                    'children',
-                                  ],
-                                  i
-                                );
-
-                                reassignControlValues({
-                                  getValue: getComponents,
-                                  patchValue: patchComponents,
-                                  parentPath: [
-                                    selectedSlideIndex,
-                                    selectedComponentIndex,
-                                    'props',
-                                    'children',
-                                    'props',
-                                    'children',
-                                  ],
-                                });
-                              }}
-                            >
-                              <RemoveIcon fontSize="small" />
-                            </IconButton>
-                          ) : null}
-
+                        {elements.length > 1 ? (
                           <IconButton
                             size="small"
-                            color="success"
+                            color="error"
                             onClick={() => {
-                              addToArray(
+                              removeFromArray(
                                 [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'],
                                 i
                               );
@@ -585,16 +545,42 @@ export default function TemplatePage() {
                               });
                             }}
                           >
-                            <AddIcon fontSize="small" />
+                            <RemoveIcon fontSize="small" />
                           </IconButton>
-                        </Box>
-                      )
-                    )}
-                  </Grid>
+                        ) : null}
+
+                        <IconButton
+                          size="small"
+                          color="success"
+                          onClick={() => {
+                            addToArray(
+                              [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'],
+                              i
+                            );
+
+                            reassignControlValues({
+                              getValue: getComponents,
+                              patchValue: patchComponents,
+                              parentPath: [
+                                selectedSlideIndex,
+                                selectedComponentIndex,
+                                'props',
+                                'children',
+                                'props',
+                                'children',
+                              ],
+                            });
+                          }}
+                        >
+                          <AddIcon fontSize="small" />
+                        </IconButton>
+                      </Box>
+                    )
+                  )}
                 </Grid>
-              )}
-            </Box>
-          </DialogContentText>
+              </Grid>
+            )}
+          </Box>
         </DialogContent>
         <DialogActions>
           <Grid container spacing={2} width="100%">
