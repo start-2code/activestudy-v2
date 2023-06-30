@@ -34,6 +34,7 @@ import ListItemText from '@mui/material/ListItemText';
 import MenuList from '@mui/material/MenuList';
 import Paper from '@mui/material/Paper';
 import Grid from '@mui/material/Unstable_Grid2';
+import { useWindowSize } from '@uidotdev/usehooks';
 import { MuiColorInput } from 'mui-color-input';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFromJSON from 'react-from-json';
@@ -72,15 +73,18 @@ export default function TemplatePage() {
   const theme = useTheme();
   const { role } = useRole();
   const { setPageName } = usePageName();
+  const windowSize = useWindowSize();
 
   const { data, isLoading, error } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
   const slides = getSlides(id, data);
   const [selectedSlideIndex, setSelectedSlideIndex] = useState<number>(0);
 
   const minisRef = useRef<any>();
+  const canvasParentRef = useRef<any>();
   const canvasRef = useRef<any>();
   const [minisRatio, setMinisRatio] = useState<number>(0);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isWideScreen, setIsWideScreen] = useState(true);
 
   const {
     value: components,
@@ -100,6 +104,14 @@ export default function TemplatePage() {
   });
 
   const saveComponents = useEndpoint<ResponseData>(`/api/components/${id}`, { method: 'POST' });
+
+  useEffect(() => {
+    if (!canvasParentRef.current || !canvasRef.current) {
+      return;
+    }
+
+    setIsWideScreen(canvasParentRef.current.offsetWidth > canvasRef.current.offsetWidth);
+  }, [windowSize]);
 
   useEffect(() => {
     setPageName(`${role === 'teacher' ? 'Edit Activity: ' : 'Assignment: '} ${templateIdToDateString(id)}`);
@@ -315,6 +327,7 @@ export default function TemplatePage() {
           </Box>
 
           <Box
+            ref={canvasParentRef}
             display="flex"
             sx={{
               height: 'auto',
@@ -325,7 +338,7 @@ export default function TemplatePage() {
               overflowX: 'auto',
               flex: '1 100 auto',
               position: 'relative',
-              justifyContent: 'center',
+              justifyContent: isWideScreen ? 'center' : 'start',
             }}
           >
             {slides?.length ? (
