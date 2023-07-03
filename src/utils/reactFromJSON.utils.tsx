@@ -10,6 +10,7 @@ import Draggable from 'react-draggable';
 import { v4 as uuidv4 } from 'uuid';
 
 import useRole from '../hooks/useRole';
+import { Settings } from '../types';
 
 const alphanumericEncoder: AlphanumericEncoder = new AlphanumericEncoder();
 
@@ -97,21 +98,25 @@ export const reassignControlValues = ({
   });
 };
 
-export const getComponentMapping = ({
-  selectedComponentIndex,
-  setSelectedComponentIndex,
-  setCoords,
-  setZoom,
-  markChecked,
-  openModal,
-}: {
+interface GetComponentMappingProps {
+  settings: Settings;
   selectedComponentIndex: number;
   setSelectedComponentIndex?: (index: number) => void;
   setCoords?: (index: number, position: { x: number; y: number }) => void;
   setZoom?: (index: number, zoom: number) => void;
   markChecked?: (control: ControlObject, controlIndex: number, checked: boolean) => void;
   openModal?: () => void;
-}) => ({
+}
+
+export const getComponentMapping = ({
+  settings,
+  selectedComponentIndex,
+  setSelectedComponentIndex,
+  setCoords,
+  setZoom,
+  markChecked,
+  openModal,
+}: GetComponentMappingProps) => ({
   Draggable: ({ propKey, propIndex, _type, children, position, ...props }: any) => {
     const ref = useRef<any>();
     const { role } = useRole();
@@ -159,6 +164,7 @@ export const getComponentMapping = ({
         disabled={role === 'student'}
         cancel="[class^=Resizable-]"
         position={{ x: 0, y: 0 }}
+        scale={settings.zoom}
         {...props}
       >
         <div ref={ref} style={style as any} onMouseOver={onMouseOver} onDoubleClick={openModal}>

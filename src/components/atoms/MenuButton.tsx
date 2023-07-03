@@ -6,7 +6,7 @@ import MenuItem from '@mui/material/MenuItem';
 import { MouseEvent, useState } from 'react';
 
 interface Props {
-  label: string;
+  label: any;
   startIcon?: any;
   items?: {
     label: string;
@@ -30,11 +30,12 @@ export default function MenuButton({ label, startIcon, items = [] }: Props) {
     <div>
       <Button
         disableElevation
+        size="small"
         aria-haspopup="true"
         aria-expanded={open ? 'true' : undefined}
         onClick={onClick}
         startIcon={startIcon}
-        sx={{ color: 'rgba(0, 0, 0, 0.87)' }}
+        sx={{ color: 'rgba(0, 0, 0, 0.87)', minWidth: 12 }}
       >
         {label}
       </Button>

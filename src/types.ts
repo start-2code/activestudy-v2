@@ -10,3 +10,7 @@ export interface UploadsResponseData {
     files: string[];
   }[];
 }
+
+export interface Settings {
+  zoom: number;
+}

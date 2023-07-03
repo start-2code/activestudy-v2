@@ -1,8 +1,11 @@
 import AddIcon from '@mui/icons-material/Add';
 import AddBoxIcon from '@mui/icons-material/AddBox';
+import CheckIcon from '@mui/icons-material/Check';
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
 import RadioButtonCheckedIcon from '@mui/icons-material/RadioButtonChecked';
 import RemoveIcon from '@mui/icons-material/Remove';
+import ZoomInIcon from '@mui/icons-material/ZoomIn';
+import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import { Box, DialogActions, DialogContent, Divider, MenuItem, Stack, Typography } from '@mui/material';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
@@ -14,10 +17,11 @@ import ReactFromJSON from 'react-from-json';
 import { useParams } from 'react-router-dom';
 
 import useEndpoint from '../../hooks/useEndpoint';
+import useObjectState from '../../hooks/useObjectState';
 import usePageName from '../../hooks/usePageName';
 import useRole from '../../hooks/useRole';
 import useToolbarElemProps from '../../hooks/useToolbarElemProps';
-import { ResponseData, UploadsResponseData } from '../../types';
+import { ResponseData, Settings, UploadsResponseData } from '../../types';
 import {
   draggableCheckboxGroupTemplate,
   draggableRadioGroupTemplate,
@@ -28,6 +32,10 @@ import AppTextField from '../atoms/AppTextField';
 import ErrorOrLoading from '../atoms/ErrorOrLoading';
 import MenuButton from '../atoms/MenuButton';
 import DraggableDialog from '../molecules/DraggableDialog';
+
+const defaultSettings = {
+  zoom: 1,
+};
 
 const DEFAULT_MINI_PREVIEW_RATIO = 0.22913;
 const OFFSET_TOP = 114;
@@ -48,6 +56,8 @@ export default function TemplatePage() {
   const windowSize = useWindowSize();
 
   const { data, isLoading, error } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
+
+  const { value: settings, patchValue: patchSettings } = useObjectState<Settings>(defaultSettings);
   const slides = getSlides(id, data);
   const [selectedSlideIndex, setSelectedSlideIndex] = useState<number>(0);
 
@@ -83,8 +93,8 @@ export default function TemplatePage() {
       return;
     }
 
-    setIsWideScreen(canvasParentRef.current.offsetWidth > canvasRef.current.offsetWidth);
-  }, [windowSize]);
+    setIsWideScreen(canvasParentRef.current.offsetWidth > canvasRef.current.offsetWidth * settings.zoom);
+  }, [windowSize, settings]);
 
   useEffect(() => {
     setPagePrefix(role === 'teacher' ? 'Edit Activity: ' : 'Assignment: ');
@@ -128,16 +138,18 @@ export default function TemplatePage() {
 
   const componentMappingMini = useMemo(() => {
     return getComponentMapping({
+      settings,
       selectedComponentIndex: -1,
       setCoords: (index, { x, y }) => {
         patchComponents([selectedSlideIndex, index, 'props', 'position'], { x, y });
       },
       setZoom,
     });
-  }, [patchComponents, selectedSlideIndex, selectedComponentIndex]);
+  }, [settings, patchComponents, selectedSlideIndex]);
 
   const componentMapping = useMemo(() => {
     return getComponentMapping({
+      settings,
       selectedComponentIndex,
       setSelectedComponentIndex,
       setCoords: (index, { x, y }) => {
@@ -167,7 +179,7 @@ export default function TemplatePage() {
         }
       },
     });
-  }, [role, patchComponents, selectedSlideIndex, selectedComponentIndex]);
+  }, [role, settings, patchComponents, selectedSlideIndex, selectedComponentIndex]);
 
   useEffect(() => {
     // console.log(`\n-----\n`);
@@ -184,33 +196,104 @@ export default function TemplatePage() {
   return (
     <Grid container spacing={2}>
       <Grid xs={12}>
-        <Box display="flex" flexDirection="row" gap={1} justifyContent="start" sx={{ py: 1, minHeight: 52 }}>
-          {role === 'teacher' ? (
+        <Box
+          display="flex"
+          flexDirection="row"
+          gap={1}
+          justifyContent="start"
+          sx={{ mx: -1, px: 1, py: 1, backgroundColor: '#f7f7f7' }}
+        >
+          <>
             <MenuButton
-              startIcon={<AddBoxIcon />}
-              label="Insert"
+              label={
+                <Stack direction="row" spacing={1}>
+                  <ZoomInIcon />
+                  {settings.zoom !== 1 ? <Box>({Math.round(settings.zoom * 100)}%)</Box> : null}
+                </Stack>
+              }
               items={[
                 {
-                  icon: <CheckBoxIcon />,
-                  label: 'Checkbox / Multiselect',
+                  icon: <ZoomInIcon />,
+                  label: 'Zoom In',
                   onClick: () => {
-                    addToArray([selectedSlideIndex], undefined, draggableCheckboxGroupTemplate());
-                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                    patchSettings({ zoom: Math.round(Math.min(4, settings.zoom + 0.1) * 10) / 10 });
                   },
                   disabled: fetchComponents.isLoading,
                 },
                 {
-                  icon: <RadioButtonCheckedIcon />,
-                  label: 'Multiple Choice',
+                  icon: <ZoomOutIcon />,
+                  label: 'Zoom Out',
                   onClick: () => {
-                    addToArray([selectedSlideIndex], undefined, draggableRadioGroupTemplate());
-                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                    patchSettings({ zoom: Math.round(Math.max(0.2, settings.zoom - 0.1) * 10) / 10 });
+                  },
+                  disabled: fetchComponents.isLoading,
+                },
+                {
+                  icon: <CheckIcon sx={{ fill: settings.zoom === 0.5 ? undefined : 'transparent' }} />,
+                  label: '50%',
+                  onClick: () => {
+                    patchSettings({ zoom: 0.5 });
+                  },
+                  disabled: fetchComponents.isLoading,
+                },
+                {
+                  icon: <CheckIcon sx={{ fill: settings.zoom === 1 ? undefined : 'transparent' }} />,
+                  label: '100%',
+                  onClick: () => {
+                    patchSettings({ zoom: 1 });
+                  },
+                  disabled: fetchComponents.isLoading,
+                },
+                {
+                  icon: <CheckIcon sx={{ fill: settings.zoom === 2 ? undefined : 'transparent' }} />,
+                  label: '200%',
+                  onClick: () => {
+                    patchSettings({ zoom: 2 });
+                  },
+                  disabled: fetchComponents.isLoading,
+                },
+                {
+                  icon: <CheckIcon sx={{ fill: settings.zoom === 3 ? undefined : 'transparent' }} />,
+                  label: '300%',
+                  onClick: () => {
+                    patchSettings({ zoom: 3 });
                   },
                   disabled: fetchComponents.isLoading,
                 },
               ]}
             />
-          ) : null}
+
+            {role === 'teacher' ? (
+              <>
+                <Divider orientation="vertical" variant="middle" flexItem />
+
+                <MenuButton
+                  startIcon={<AddBoxIcon />}
+                  label="Insert"
+                  items={[
+                    {
+                      icon: <CheckBoxIcon />,
+                      label: 'Checkbox / Multiselect',
+                      onClick: () => {
+                        addToArray([selectedSlideIndex], undefined, draggableCheckboxGroupTemplate());
+                        setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                      },
+                      disabled: fetchComponents.isLoading,
+                    },
+                    {
+                      icon: <RadioButtonCheckedIcon />,
+                      label: 'Multiple Choice',
+                      onClick: () => {
+                        addToArray([selectedSlideIndex], undefined, draggableRadioGroupTemplate());
+                        setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                      },
+                      disabled: fetchComponents.isLoading,
+                    },
+                  ]}
+                />
+              </>
+            ) : null}
+          </>
 
           <ErrorOrLoading
             error={error || fetchComponents.error || saveComponents.error}
@@ -220,7 +303,7 @@ export default function TemplatePage() {
       </Grid>
 
       <Grid xs={12}>
-        <Stack spacing={1} direction="row" sx={{ maxWidth: 'calc(100vw - 16px)' }}>
+        <Stack spacing={1} direction="row" sx={{ maxWidth: 'calc(100vw - 16px)', minHeight: '100vh' }}>
           <Box sx={{ maxHeight: `calc(100vh - ${OFFSET_TOP}px)`, overflowY: 'scroll', overflowX: 'auto' }}>
             <Box
               ref={minisRef}
@@ -323,13 +406,19 @@ export default function TemplatePage() {
               <Box
                 ref={canvasRef}
                 display="inline-flex"
-                sx={{ width: PAGE_WIDTH, minWidth: PAGE_WIDTH, height: PAGE_HEIGHT, position: 'relative' }}
+                sx={{
+                  zoom: settings.zoom,
+                  width: PAGE_WIDTH,
+                  minWidth: PAGE_WIDTH,
+                  height: PAGE_HEIGHT,
+                  position: 'relative',
+                }}
               >
                 <img
                   src={slides?.[selectedSlideIndex]}
                   alt={slides?.[selectedSlideIndex]}
                   onClick={() => setSelectedComponentIndex(-1)}
-                  style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}
+                  style={{ width: '100%', height: '100%' }}
                 />
 
                 <ReactFromJSON entry={components[selectedSlideIndex]} mapping={componentMapping} />
