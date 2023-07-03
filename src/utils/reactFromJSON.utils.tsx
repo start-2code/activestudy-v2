@@ -5,7 +5,7 @@ import RadioGroup from '@mui/material/RadioGroup';
 import AlphanumericEncoder from 'alphanumeric-encoder';
 import clsx from 'clsx';
 import { Resizable } from 're-resizable';
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Draggable from 'react-draggable';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -30,7 +30,7 @@ const getControlTemplate = (controlType = '') => {
 const radioTemplate = getControlTemplate('Radio');
 const checkboxTemplate = getControlTemplate('Checkbox');
 
-export const draggableRadioGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 50 }) => ({
+export const draggableRadioGroupTemplate = ({ x = 0.05, y = 0.05 } = { x: 0.05, y: 0.05 }) => ({
   type: 'Draggable',
   props: {
     position: { x, y },
@@ -46,7 +46,7 @@ export const draggableRadioGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 50 
   },
 });
 
-export const draggableCheckboxGroupTemplate = ({ x = 50, y = 50 } = { x: 50, y: 50 }) => ({
+export const draggableCheckboxGroupTemplate = ({ x = 0.05, y = 0.05 } = { x: 0.05, y: 0.05 }) => ({
   type: 'Draggable',
   props: {
     position: { x, y },
@@ -112,14 +112,40 @@ export const getComponentMapping = ({
   markChecked?: (control: ControlObject, controlIndex: number, checked: boolean) => void;
   openModal?: () => void;
 }) => ({
-  Draggable: ({ propKey, propIndex, _type, children, ...props }: any) => {
+  Draggable: ({ propKey, propIndex, _type, children, position, ...props }: any) => {
+    const ref = useRef<any>();
     const { role } = useRole();
     const [width, setWidth] = useState<undefined | number>(undefined);
     const [height, setHeight] = useState<undefined | number>(undefined);
 
     const onStop = (event: MouseEvent, { x, y }: any) => {
-      setCoords && setCoords(propIndex, { x, y });
+      const parent = ref.current.parentNode;
+
+      const prevPosition = {
+        x: position.x > 1 ? position.x / 100 : position.x < 0 ? 0 : position.x,
+        y: position.y > 1 ? position.y / 100 : position.y < 0 ? 0 : position.y,
+      };
+
+      const coords = {
+        x: Math.round((prevPosition.x + x / parent.offsetWidth) * 1000) / 1000,
+        y: Math.round((prevPosition.y + y / parent.offsetHeight) * 1000) / 1000,
+      };
+
+      // console.log(`>>>> { x, y }: `, { x, y });
+      // console.log(`>>>> prevPosition: `, prevPosition);
+      // console.log(`>>>> parent: `, { w: parent.offsetWidth, h: parent.offsetHeight });
+      // console.log(`>>>> coords: `, coords);
+
+      setCoords?.(propIndex, coords);
     };
+
+    const style = useMemo(() => {
+      return {
+        position: 'absolute',
+        left: `${position.x < 1 ? position.x * 100 : position.x < 0 ? 0 : position.x}%`,
+        top: `${position.y < 1 ? position.y * 100 : position.y < 0 ? 0 : position.y}%`,
+      };
+    }, [position.x, position.y]);
 
     const onMouseOver = () => {
       role === 'teacher' && setSelectedComponentIndex && setSelectedComponentIndex(propIndex);
@@ -132,17 +158,10 @@ export const getComponentMapping = ({
         bounds="parent"
         disabled={role === 'student'}
         cancel="[class^=Resizable-]"
+        position={{ x: 0, y: 0 }}
         {...props}
       >
-        <div
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: 0,
-          }}
-          onMouseOver={onMouseOver}
-          onDoubleClick={openModal}
-        >
+        <div ref={ref} style={style as any} onMouseOver={onMouseOver} onDoubleClick={openModal}>
           {role === 'teacher' ? (
             <Resizable
               className="Resizable"

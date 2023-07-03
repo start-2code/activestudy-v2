@@ -52,6 +52,20 @@ export default function useToolbarElemProps<DefType = any>(defaultValue: DefType
     [patchValue, value]
   );
 
+  const getPercentToolbarElemProps = useCallback(
+    (path: string | any[]) => {
+      return {
+        maxLength: 2,
+        value: Math.round(((get(value, path) as unknown as number) ?? 0) * 100),
+        onChange: (event: any) => {
+          const value = event?.target?.value;
+          patchValue(path, Math.max(0, Math.min(0.99, Math.round(parseInt(value)) / 100)));
+        },
+      };
+    },
+    [patchValue, value]
+  );
+
   return {
     value,
     setValue,
@@ -60,5 +74,6 @@ export default function useToolbarElemProps<DefType = any>(defaultValue: DefType
     addToArray,
     removeFromArray,
     getToolbarElemProps,
+    getPercentToolbarElemProps,
   };
 }

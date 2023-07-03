@@ -3,32 +3,9 @@ import AddBoxIcon from '@mui/icons-material/AddBox';
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
 import RadioButtonCheckedIcon from '@mui/icons-material/RadioButtonChecked';
 import RemoveIcon from '@mui/icons-material/Remove';
-import {
-  Box,
-  CardActionArea,
-  Checkbox,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Divider,
-  FormControlLabel,
-  FormGroup,
-  MenuItem,
-  Radio,
-  RadioGroup,
-  Stack,
-  Typography,
-  useTheme,
-} from '@mui/material';
+import { Box, DialogActions, DialogContent, Divider, MenuItem, Stack, Typography } from '@mui/material';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
-import MenuList from '@mui/material/MenuList';
-import Paper from '@mui/material/Paper';
 import Grid from '@mui/material/Unstable_Grid2';
 import { useWindowSize } from '@uidotdev/usehooks';
 import { MuiColorInput } from 'mui-color-input';
@@ -41,7 +18,6 @@ import usePageName from '../../hooks/usePageName';
 import useRole from '../../hooks/useRole';
 import useToolbarElemProps from '../../hooks/useToolbarElemProps';
 import { ResponseData, UploadsResponseData } from '../../types';
-import { templateIdToDateString } from '../../utils/primitives';
 import {
   draggableCheckboxGroupTemplate,
   draggableRadioGroupTemplate,
@@ -56,6 +32,7 @@ import DraggableDialog from '../molecules/DraggableDialog';
 const DEFAULT_MINI_PREVIEW_RATIO = 0.22913;
 const OFFSET_TOP = 114;
 const PAGE_WIDTH = 800;
+const PAGE_HEIGHT = PAGE_WIDTH * 1.4141;
 
 function getSlides(id: string, data: UploadsResponseData | null): string[] {
   const uploads = data?.data;
@@ -89,6 +66,7 @@ export default function TemplatePage() {
     addToArray,
     removeFromArray,
     getToolbarElemProps,
+    getPercentToolbarElemProps,
   } = useToolbarElemProps<Record<string, any>>(defaultComponents);
 
   const fetchComponents = useEndpoint<ResponseData>(`/api/components/${id}`, {
@@ -345,13 +323,13 @@ export default function TemplatePage() {
               <Box
                 ref={canvasRef}
                 display="inline-flex"
-                sx={{ width: PAGE_WIDTH, minWidth: PAGE_WIDTH, height: PAGE_WIDTH * 1.4141, position: 'relative' }}
+                sx={{ width: PAGE_WIDTH, minWidth: PAGE_WIDTH, height: PAGE_HEIGHT, position: 'relative' }}
               >
                 <img
                   src={slides?.[selectedSlideIndex]}
                   alt={slides?.[selectedSlideIndex]}
                   onClick={() => setSelectedComponentIndex(-1)}
-                  style={{ width: PAGE_WIDTH, height: PAGE_WIDTH * 1.4141 }}
+                  style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}
                 />
 
                 <ReactFromJSON entry={components[selectedSlideIndex]} mapping={componentMapping} />
@@ -373,21 +351,29 @@ export default function TemplatePage() {
               <Grid container spacing={2}>
                 <Grid xs={6}>
                   <AppTextField
-                    label="x"
+                    label="x (%)"
                     type="number"
-                    {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'x'], {
-                      postProcessor: parseInt,
-                    })}
+                    {...getPercentToolbarElemProps([
+                      selectedSlideIndex,
+                      selectedComponentIndex,
+                      'props',
+                      'position',
+                      'x',
+                    ])}
                   />
                 </Grid>
 
                 <Grid xs={6}>
                   <AppTextField
-                    label="y"
+                    label="y (%)"
                     type="number"
-                    {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'position', 'y'], {
-                      postProcessor: parseInt,
-                    })}
+                    {...getPercentToolbarElemProps([
+                      selectedSlideIndex,
+                      selectedComponentIndex,
+                      'props',
+                      'position',
+                      'y',
+                    ])}
                   />
                 </Grid>
 
