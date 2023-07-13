@@ -1,8 +1,9 @@
 import clone from 'lodash/clone';
 import get from 'lodash/get';
+import set from 'lodash/set';
 import { useCallback, useState } from 'react';
 
-import { setWithAppend, setWithMerge, setWithRemove } from '../utils/primitives';
+import { forEachComponent, setWithAppend, setWithMerge, setWithRemove } from '../utils/primitives';
 
 export default function useToolbarElemProps<DefType = any>(defaultValue: DefType[][] = [[]]) {
   const [value, setValue] = useState<DefType[][]>(defaultValue);
@@ -17,6 +18,22 @@ export default function useToolbarElemProps<DefType = any>(defaultValue: DefType
   const patchValue = useCallback((path: string | any[], value: any) => {
     setValue((prevValue: any) => {
       setWithMerge(prevValue, path, value);
+      return clone(prevValue);
+    });
+  }, []);
+
+  const uncheckAll = useCallback(() => {
+    setValue((prevValue: any) => {
+      forEachComponent(prevValue, (component, selectedSlideIndex, selectedComponentIndex) => {
+        const draggableElementProps = [selectedSlideIndex, selectedComponentIndex, 'props'];
+        const groupElementProps = [...draggableElementProps, 'children', 'props'];
+        const siblingsPath = [...groupElementProps, 'children'];
+
+        get(prevValue, siblingsPath)?.forEach((elem: any, i: number) => {
+          set(prevValue, [...siblingsPath, i, 'props', 'checked'], false);
+        });
+      });
+
       return clone(prevValue);
     });
   }, []);
@@ -75,5 +92,6 @@ export default function useToolbarElemProps<DefType = any>(defaultValue: DefType
     removeFromArray,
     getToolbarElemProps,
     getPercentToolbarElemProps,
+    uncheckAll,
   };
 }

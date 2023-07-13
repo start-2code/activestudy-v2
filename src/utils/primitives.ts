@@ -4,6 +4,8 @@ import get from 'lodash/get';
 import merge from 'lodash/merge';
 import set from 'lodash/set';
 
+import { DraggableGroupElement } from '../types';
+
 export const isObject = (value: any): boolean => !!value && typeof value === 'object';
 
 export const templateIdToDateString = (templateId: string) => {
@@ -22,7 +24,7 @@ export const mergeInArrayElement = (arr: any[], index: number, patch: Record<str
 
 export const setWithMerge = (target: any, path: string | string[], value: any) => {
   const oldValue = get(target, path);
-  const finalValue = isObject(oldValue) && isObject(value) ? merge(oldValue, value) : value;
+  const finalValue = isObject(oldValue) && !Array.isArray(oldValue) && isObject(value) ? merge(oldValue, value) : value;
   set(target, path, finalValue);
 };
 
@@ -62,4 +64,15 @@ export const setWithRemove = (target: any, path: string | string[], index: any) 
     path,
     oldValue.filter((item, i) => i !== index)
   );
+};
+
+export const forEachComponent = (
+  components: DraggableGroupElement[][],
+  callback: (component: DraggableGroupElement, selectedSlideIndex: number, selectedComponentIndex: number) => any
+) => {
+  components.forEach((componentPage, selectedSlideIndex) => {
+    componentPage.forEach((component, selectedComponentIndex) => {
+      callback(component, selectedSlideIndex, selectedComponentIndex);
+    });
+  });
 };

@@ -21,13 +21,21 @@ import useObjectState from '../../hooks/useObjectState';
 import usePageName from '../../hooks/usePageName';
 import useRole from '../../hooks/useRole';
 import useToolbarElemProps from '../../hooks/useToolbarElemProps';
-import { ResponseData, Settings, UploadsResponseData } from '../../types';
+import {
+  DraggableGroupElement,
+  FormControlLabelElement,
+  ResponseData,
+  Settings,
+  UploadsResponseData,
+} from '../../types';
+import { forEachComponent } from '../../utils/primitives';
 import {
   draggableCheckboxGroupTemplate,
   draggableRadioGroupTemplate,
   getComponentMapping,
   reassignControlValues,
 } from '../../utils/reactFromJSON.utils';
+import ActionButton from '../atoms/ActionButton';
 import AppTextField from '../atoms/AppTextField';
 import ErrorOrLoading from '../atoms/ErrorOrLoading';
 import MenuButton from '../atoms/MenuButton';
@@ -47,7 +55,7 @@ function getSlides(id: string, data: UploadsResponseData | null): string[] {
   return uploads?.find(({ dir }) => dir.includes(id))?.files || [];
 }
 
-const defaultComponents: Record<string, any>[][] = [[]];
+const defaultComponents: DraggableGroupElement[][] = [[]];
 
 export default function TemplatePage() {
   const { id = '' } = useParams();
@@ -59,7 +67,6 @@ export default function TemplatePage() {
 
   const { value: settings, patchValue: patchSettings } = useObjectState<Settings>(defaultSettings);
   const slides = getSlides(id, data);
-  const [selectedSlideIndex, setSelectedSlideIndex] = useState<number>(0);
 
   const minisRef = useRef<any>();
   const canvasParentRef = useRef<any>();
@@ -67,6 +74,7 @@ export default function TemplatePage() {
   const [minisRatio, setMinisRatio] = useState<number>(0);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isWideScreen, setIsWideScreen] = useState(true);
+  const [showStudentsScore, setShowStudentsScore] = useState(false);
 
   const {
     value: components,
@@ -77,12 +85,58 @@ export default function TemplatePage() {
     removeFromArray,
     getToolbarElemProps,
     getPercentToolbarElemProps,
-  } = useToolbarElemProps<Record<string, any>>(defaultComponents);
+    uncheckAll,
+  } = useToolbarElemProps<DraggableGroupElement>(defaultComponents);
+
+  const [selectedSlideIndex, setSelectedSlideIndex] = useState<number>(0);
+  const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
+
+  const totalScore = useMemo(
+    () =>
+      components.reduce(
+        (pageAcc: number, componentPage: DraggableGroupElement[]) =>
+          pageAcc +
+          componentPage.reduce((acc: number, component: DraggableGroupElement) => acc + component.props.score, 0),
+        0
+      ),
+    [role, components]
+  );
+
+  const currentScore = useMemo(() => {
+    let _currentScore = 0;
+
+    forEachComponent(components, (component, selectedSlideIndex, selectedComponentIndex) => {
+      const correctAnswersObj: { [key: string]: boolean } = {};
+
+      const draggableElementProps = [selectedSlideIndex, selectedComponentIndex, 'props'];
+      const groupElementProps = [...draggableElementProps, 'children', 'props'];
+      const siblingsPath = [...groupElementProps, 'children'];
+
+      getComponents(siblingsPath)?.forEach((elem: any, i: number) => {
+        const formControlLabelProps = getComponents([...siblingsPath, i, 'props']);
+        correctAnswersObj[formControlLabelProps.value] = !!formControlLabelProps?.checked;
+      });
+
+      const studentAnswers = Object.keys(correctAnswersObj).filter((key) => correctAnswersObj[key]);
+
+      const correctAnswers = getComponents([...draggableElementProps, 'correctAnswers']);
+
+      if (studentAnswers.sort().join(',').toLowerCase() === correctAnswers.sort().join(',').toLowerCase()) {
+        _currentScore++;
+      }
+    });
+
+    return _currentScore;
+  }, [role, components]);
 
   const fetchComponents = useEndpoint<ResponseData>(`/api/components/${id}`, {
     callOnInit: true,
     onFetch: ({ data }: any) => {
       setComponents(data);
+
+      if (role === 'student') {
+        uncheckAll();
+      }
     },
   });
 
@@ -99,6 +153,11 @@ export default function TemplatePage() {
   useEffect(() => {
     setPagePrefix(role === 'teacher' ? 'Edit Activity: ' : 'Assignment: ');
     setPageName(id);
+    if (role === 'teacher') {
+      fetchComponents.call();
+    } else {
+      uncheckAll();
+    }
   }, [role, id, setPageName, setPagePrefix]);
 
   useEffect(() => {
@@ -110,6 +169,7 @@ export default function TemplatePage() {
   useEffect(() => {
     setMinisRatio(0);
     setSelectedComponentIndex(-1);
+    setShowStudentsScore(false);
   }, [role]);
 
   useEffect(() => {
@@ -119,8 +179,6 @@ export default function TemplatePage() {
 
     setMinisRatio((minisRef.current.querySelector('img')?.width || 130) / canvasRef.current.offsetWidth);
   });
-
-  const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
 
   const setZoom = useCallback(
     (index: number, zoom: number) => {
@@ -133,12 +191,13 @@ export default function TemplatePage() {
         );
       }
     },
-    [getComponents, patchComponents]
+    [getComponents, patchComponents, selectedSlideIndex]
   );
 
   const componentMappingMini = useMemo(() => {
     return getComponentMapping({
       settings,
+      showStudentsScore: false,
       selectedComponentIndex: -1,
       setCoords: (index, { x, y }) => {
         patchComponents([selectedSlideIndex, index, 'props', 'position'], { x, y });
@@ -150,6 +209,7 @@ export default function TemplatePage() {
   const componentMapping = useMemo(() => {
     return getComponentMapping({
       settings,
+      showStudentsScore,
       selectedComponentIndex,
       setSelectedComponentIndex,
       setCoords: (index, { x, y }) => {
@@ -161,17 +221,33 @@ export default function TemplatePage() {
           return;
         }
 
-        const parentPath = [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'children'];
+        const correctAnswersObj: { [key: string]: boolean } = {};
 
-        if (control.type === 'Radio') {
-          getComponents(parentPath)?.forEach((elem: any, i: number) => {
-            if (checked && i !== controlIndex) {
-              patchComponents([...parentPath, i, 'props', 'checked'], false);
-            }
-          });
+        const draggableElementProps = [selectedSlideIndex, selectedComponentIndex, 'props'];
+        const groupElementProps = [...draggableElementProps, 'children', 'props'];
+        const siblingsPath = [...groupElementProps, 'children'];
+
+        getComponents(siblingsPath)?.forEach((elem: any, i: number) => {
+          const formControlLabelProps = getComponents([...siblingsPath, i, 'props']);
+          const currentChecked = !!formControlLabelProps?.checked;
+
+          correctAnswersObj[formControlLabelProps.value] = currentChecked;
+
+          if (control.type === 'Radio' && i !== controlIndex && currentChecked && checked) {
+            patchComponents([...siblingsPath, i, 'props', 'checked'], false);
+            correctAnswersObj[formControlLabelProps.value] = false;
+          }
+
+          if (i === controlIndex) {
+            patchComponents([...siblingsPath, i, 'props', 'checked'], checked);
+            correctAnswersObj[formControlLabelProps.value] = checked;
+          }
+        });
+
+        if (role === 'teacher') {
+          const correctAnswers = Object.keys(correctAnswersObj).filter((key) => correctAnswersObj[key]);
+          patchComponents([...draggableElementProps, 'correctAnswers'], correctAnswers);
         }
-
-        patchComponents([...parentPath, controlIndex, 'props', 'checked'], checked);
       },
       openModal: () => {
         if (role === 'teacher') {
@@ -179,7 +255,7 @@ export default function TemplatePage() {
         }
       },
     });
-  }, [role, settings, patchComponents, selectedSlideIndex, selectedComponentIndex]);
+  }, [role, settings, showStudentsScore, patchComponents, selectedSlideIndex, selectedComponentIndex]);
 
   useEffect(() => {
     // console.log(`\n-----\n`);
@@ -201,7 +277,8 @@ export default function TemplatePage() {
           flexDirection="row"
           gap={1}
           justifyContent="start"
-          sx={{ mx: -1, px: 1, py: 1, backgroundColor: '#f7f7f7' }}
+          alignItems="center"
+          sx={{ mx: -1, px: 1, py: 1, backgroundColor: '#f7f7f7', flex: '1 1 auto' }}
         >
           <>
             <MenuButton
@@ -293,16 +370,61 @@ export default function TemplatePage() {
                 />
               </>
             ) : null}
-          </>
 
-          <ErrorOrLoading
-            error={error || fetchComponents.error || saveComponents.error}
-            isLoading={isLoading || fetchComponents.isLoading}
-          />
+            <Box sx={{ flex: '1 1 auto' }} />
+
+            {role === 'teacher' ? (
+              <>
+                <Divider orientation="vertical" variant="middle" flexItem />
+
+                <Typography fontSize="14px" fontWeight={500} color="rgba(0,0,0,0.7)">
+                  <span>Total points:</span>{' '}
+                  <Typography
+                    sx={{
+                      display: 'inline-block',
+                      backgroundColor: '#28a745',
+                      color: 'white',
+                      borderRadius: 1,
+                      padding: '0 5px',
+                      fontWeight: 700,
+                      fontSize: '14px',
+                      lineHeight: '21px',
+                    }}
+                  >
+                    {totalScore}
+                  </Typography>
+                </Typography>
+              </>
+            ) : showStudentsScore ? (
+              <>
+                <ActionButton onClick={() => setShowStudentsScore(false)}>Continue</ActionButton>
+                <ActionButton
+                  onClick={() => {
+                    uncheckAll();
+                    setShowStudentsScore(false);
+                  }}
+                >
+                  Reset
+                </ActionButton>
+                <Typography fontSize="14px" fontWeight={500} color="rgba(0,0,0,0.7)">
+                  Score: {currentScore} / {totalScore} (
+                  {(Math.round((currentScore / totalScore) * 10000) / 100).toFixed(2)} %)
+                </Typography>
+              </>
+            ) : (
+              <ActionButton onClick={() => setShowStudentsScore(true)}>Get my score</ActionButton>
+            )}
+          </>
         </Box>
       </Grid>
 
       <Grid xs={12}>
+        <ErrorOrLoading
+          error={error || fetchComponents.error || saveComponents.error}
+          isLoading={isLoading || fetchComponents.isLoading}
+          sx={{ pb: 1 }}
+        />
+
         <Stack spacing={1} direction="row" sx={{ maxWidth: 'calc(100vw - 16px)', minHeight: '100vh' }}>
           <Box sx={{ maxHeight: `calc(100vh - ${OFFSET_TOP}px)`, overflowY: 'scroll', overflowX: 'auto' }}>
             <Box

@@ -4,17 +4,18 @@ import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import AlphanumericEncoder from 'alphanumeric-encoder';
 import clsx from 'clsx';
+import get from 'lodash/get';
 import { Resizable } from 're-resizable';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Draggable from 'react-draggable';
 import { v4 as uuidv4 } from 'uuid';
 
 import useRole from '../hooks/useRole';
-import { Settings } from '../types';
+import { ControlObject, DraggableGroupElement, ElementType, FormControlLabelElement, Settings } from '../types';
 
 const alphanumericEncoder: AlphanumericEncoder = new AlphanumericEncoder();
 
-const getControlTemplate = (controlType = '') => {
+const getControlTemplate = (controlType: ElementType): ((value: string) => FormControlLabelElement) => {
   return (value = '') => ({
     type: 'FormControlLabel',
     props: {
@@ -31,9 +32,12 @@ const getControlTemplate = (controlType = '') => {
 const radioTemplate = getControlTemplate('Radio');
 const checkboxTemplate = getControlTemplate('Checkbox');
 
-export const draggableRadioGroupTemplate = ({ x = 0.05, y = 0.05 } = { x: 0.05, y: 0.05 }) => ({
+export const draggableRadioGroupTemplate = ({ x = 0.05, y = 0.05 } = { x: 0.05, y: 0.05 }): DraggableGroupElement => ({
   type: 'Draggable',
   props: {
+    element: 'Radio',
+    score: 1,
+    correctAnswers: [],
     position: { x, y },
     children: {
       type: 'RadioGroup',
@@ -47,9 +51,14 @@ export const draggableRadioGroupTemplate = ({ x = 0.05, y = 0.05 } = { x: 0.05, 
   },
 });
 
-export const draggableCheckboxGroupTemplate = ({ x = 0.05, y = 0.05 } = { x: 0.05, y: 0.05 }) => ({
+export const draggableCheckboxGroupTemplate = (
+  { x = 0.05, y = 0.05 } = { x: 0.05, y: 0.05 }
+): DraggableGroupElement => ({
   type: 'Draggable',
   props: {
+    element: 'Checkbox',
+    score: 1,
+    correctAnswers: [],
     position: { x, y },
     children: {
       type: 'FormGroup',
@@ -62,10 +71,6 @@ export const draggableCheckboxGroupTemplate = ({ x = 0.05, y = 0.05 } = { x: 0.0
     },
   },
 });
-
-interface ControlObject {
-  type: 'Radio' | 'Checkbox';
-}
 
 const Control = ({ control, ...props }: { control: ControlObject }) => {
   switch (control.type) {
@@ -100,6 +105,7 @@ export const reassignControlValues = ({
 
 interface GetComponentMappingProps {
   settings: Settings;
+  showStudentsScore: boolean;
   selectedComponentIndex: number;
   setSelectedComponentIndex?: (index: number) => void;
   setCoords?: (index: number, position: { x: number; y: number }) => void;
@@ -110,6 +116,7 @@ interface GetComponentMappingProps {
 
 export const getComponentMapping = ({
   settings,
+  showStudentsScore,
   selectedComponentIndex,
   setSelectedComponentIndex,
   setCoords,
@@ -117,11 +124,27 @@ export const getComponentMapping = ({
   markChecked,
   openModal,
 }: GetComponentMappingProps) => ({
-  Draggable: ({ propKey, propIndex, _type, children, position, ...props }: any) => {
+  Draggable: ({ propKey, propIndex, _type, element, children, position, score, correctAnswers, ...props }: any) => {
     const ref = useRef<any>();
     const { role } = useRole();
     const [width, setWidth] = useState<undefined | number>(undefined);
     const [height, setHeight] = useState<undefined | number>(undefined);
+
+    const isCorrect = useMemo(() => {
+      const correctAnswersObj: { [key: string]: boolean } = {};
+
+      const groupElementProps = ['props'];
+      const siblingsPath = [...groupElementProps, 'children'];
+
+      get(children, siblingsPath)?.forEach((elem: any, i: number) => {
+        const formControlLabelProps = get(children, [...siblingsPath, i, 'props']);
+        correctAnswersObj[formControlLabelProps.value] = !!formControlLabelProps?.checked;
+      });
+
+      const studentAnswers = Object.keys(correctAnswersObj).filter((key) => correctAnswersObj[key]);
+
+      return studentAnswers.sort().join(',').toLowerCase() === correctAnswers.sort().join(',').toLowerCase();
+    }, [children, correctAnswers]);
 
     const onStop = (event: MouseEvent, { x, y }: any) => {
       const parent = ref.current.parentNode;
@@ -136,11 +159,6 @@ export const getComponentMapping = ({
         y: Math.round((prevPosition.y + y / parent.offsetHeight) * 1000) / 1000,
       };
 
-      // console.log(`>>>> { x, y }: `, { x, y });
-      // console.log(`>>>> prevPosition: `, prevPosition);
-      // console.log(`>>>> parent: `, { w: parent.offsetWidth, h: parent.offsetHeight });
-      // console.log(`>>>> coords: `, coords);
-
       setCoords?.(propIndex, coords);
     };
 
@@ -153,7 +171,7 @@ export const getComponentMapping = ({
     }, [position.x, position.y]);
 
     const onMouseOver = () => {
-      role === 'teacher' && setSelectedComponentIndex && setSelectedComponentIndex(propIndex);
+      setSelectedComponentIndex?.(propIndex);
     };
 
     return (
@@ -210,7 +228,17 @@ export const getComponentMapping = ({
             </Resizable>
           ) : (
             <Box className="Resizable">
-              <div style={{ border: '2px dashed transparent' }}>{children}</div>
+              <div
+                style={{
+                  border: !showStudentsScore
+                    ? '2px dashed transparent'
+                    : isCorrect
+                    ? '2px dashed lightgreen'
+                    : '2px dashed red',
+                }}
+              >
+                {children}
+              </div>
             </Box>
           )}
         </div>

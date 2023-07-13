@@ -35,7 +35,7 @@ export default function MenuButton({ label, startIcon, items = [] }: Props) {
         aria-expanded={open ? 'true' : undefined}
         onClick={onClick}
         startIcon={startIcon}
-        sx={{ color: 'rgba(0, 0, 0, 0.87)', minWidth: 12 }}
+        sx={{ color: 'rgba(0, 0, 0, 0.7)', minWidth: 12 }}
       >
         {label}
       </Button>
