@@ -124,7 +124,17 @@ export const getComponentMapping = ({
   markChecked,
   openModal,
 }: GetComponentMappingProps) => ({
-  Draggable: ({ propKey, propIndex, _type, element, children, position, score, correctAnswers, ...props }: any) => {
+  Draggable: ({
+    propKey,
+    propIndex,
+    _type,
+    element,
+    children,
+    position,
+    score,
+    correctAnswers = [],
+    ...props
+  }: any) => {
     const ref = useRef<any>();
     const { role } = useRole();
     const [width, setWidth] = useState<undefined | number>(undefined);

@@ -93,12 +93,13 @@ export default function TemplatePage() {
 
   const totalScore = useMemo(
     () =>
-      components.reduce(
-        (pageAcc: number, componentPage: DraggableGroupElement[]) =>
-          pageAcc +
-          componentPage.reduce((acc: number, component: DraggableGroupElement) => acc + component.props.score, 0),
-        0
-      ),
+      (components || []).reduce((pageAcc: number, componentPage: DraggableGroupElement[]) => {
+        const result = (componentPage || []).reduce((acc: number, component: DraggableGroupElement) => {
+          return acc + (component?.props?.score || 1);
+        }, 0);
+
+        return pageAcc + result;
+      }, 0),
     [role, components]
   );
 
@@ -119,7 +120,7 @@ export default function TemplatePage() {
 
       const studentAnswers = Object.keys(correctAnswersObj).filter((key) => correctAnswersObj[key]);
 
-      const correctAnswers = getComponents([...draggableElementProps, 'correctAnswers']);
+      const correctAnswers = getComponents([...draggableElementProps, 'correctAnswers']) || [];
 
       if (studentAnswers.sort().join(',').toLowerCase() === correctAnswers.sort().join(',').toLowerCase()) {
         _currentScore++;
@@ -257,17 +258,17 @@ export default function TemplatePage() {
     });
   }, [role, settings, showStudentsScore, patchComponents, selectedSlideIndex, selectedComponentIndex]);
 
-  useEffect(() => {
-    // console.log(`\n-----\n`);
-    // console.log(`components: `, JSON.stringify(components, null, 2));
-    // components && console.log(`components.length: `, components?.length);
-  }, [components]);
-
-  useEffect(() => {
-    // console.log(`\n-----\n`);
-    // console.log(`>>>> selectedSlideIndex: `, selectedSlideIndex);
-    // console.log(`>>>> selectedComponentIndex: `, selectedComponentIndex);
-  }, [selectedSlideIndex, selectedComponentIndex]);
+  // useEffect(() => {
+  //   console.log(`\n-----\n`);
+  //   console.log(`components: `, JSON.stringify(components, null, 2));
+  //   components && console.log(`components.length: `, components?.length);
+  // }, [components]);
+  //
+  // useEffect(() => {
+  //   console.log(`\n-----\n`);
+  //   console.log(`>>>> selectedSlideIndex: `, selectedSlideIndex);
+  //   console.log(`>>>> selectedComponentIndex: `, selectedComponentIndex);
+  // }, [selectedSlideIndex, selectedComponentIndex]);
 
   return (
     <Grid container spacing={2}>

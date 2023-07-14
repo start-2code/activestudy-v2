@@ -70,8 +70,8 @@ export const forEachComponent = (
   components: DraggableGroupElement[][],
   callback: (component: DraggableGroupElement, selectedSlideIndex: number, selectedComponentIndex: number) => any
 ) => {
-  components.forEach((componentPage, selectedSlideIndex) => {
-    componentPage.forEach((component, selectedComponentIndex) => {
+  components?.forEach((componentPage, selectedSlideIndex) => {
+    componentPage?.forEach((component, selectedComponentIndex) => {
       callback(component, selectedSlideIndex, selectedComponentIndex);
     });
   });

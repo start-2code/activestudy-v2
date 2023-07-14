@@ -33,13 +33,14 @@ export default function EditableActivityName() {
       {isPageNameEditable ? (
         <>
           <IconButton
+            size="small"
             sx={{ ml: 1 }}
             onClick={() => {
               setIsDialogOpen(true);
               setNextPageName(pageName);
             }}
           >
-            <ModeEditIcon />
+            <ModeEditIcon fontSize="inherit" />
           </IconButton>
 
           <DraggableDialog title="Edit activity name" open={isDialogOpen} onClose={() => setIsDialogOpen(false)}>
