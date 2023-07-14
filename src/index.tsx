@@ -8,6 +8,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { PageNameProvider } from './hooks/usePageName';
 import { RoleProvider } from './hooks/useRole';
+import { ToolbarElemPropsProvider } from './hooks/useToolbarElemProps';
 import reportWebVitals from './reportWebVitals';
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
@@ -18,10 +19,12 @@ root.render(
     <BrowserRouter>
       <RoleProvider>
         <PageNameProvider>
-          <ThemeProvider theme={theme}>
-            <CssBaseline enableColorScheme />
-            <App />
-          </ThemeProvider>
+          <ToolbarElemPropsProvider>
+            <ThemeProvider theme={theme}>
+              <CssBaseline enableColorScheme />
+              <App />
+            </ThemeProvider>
+          </ToolbarElemPropsProvider>
         </PageNameProvider>
       </RoleProvider>
     </BrowserRouter>

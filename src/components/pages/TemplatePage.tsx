@@ -1,11 +1,5 @@
 import AddIcon from '@mui/icons-material/Add';
-import AddBoxIcon from '@mui/icons-material/AddBox';
-import CheckIcon from '@mui/icons-material/Check';
-import CheckBoxIcon from '@mui/icons-material/CheckBox';
-import RadioButtonCheckedIcon from '@mui/icons-material/RadioButtonChecked';
 import RemoveIcon from '@mui/icons-material/Remove';
-import ZoomInIcon from '@mui/icons-material/ZoomIn';
-import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import { Box, DialogActions, DialogContent, Divider, MenuItem, Stack, Typography } from '@mui/material';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
@@ -21,28 +15,18 @@ import useObjectState from '../../hooks/useObjectState';
 import usePageName from '../../hooks/usePageName';
 import useRole from '../../hooks/useRole';
 import useToolbarElemProps from '../../hooks/useToolbarElemProps';
-import {
-  DraggableGroupElement,
-  FormControlLabelElement,
-  ResponseData,
-  Settings,
-  UploadsResponseData,
-} from '../../types';
-import { forEachComponent } from '../../utils/primitives';
-import {
-  draggableCheckboxGroupTemplate,
-  draggableRadioGroupTemplate,
-  getComponentMapping,
-  reassignControlValues,
-} from '../../utils/reactFromJSON.utils';
+import { ResponseData, Settings, UploadsResponseData } from '../../types';
+import { getComponentMapping, reassignControlValues } from '../../utils/reactFromJSON.utils';
 import ActionButton from '../atoms/ActionButton';
 import AppTextField from '../atoms/AppTextField';
 import ErrorOrLoading from '../atoms/ErrorOrLoading';
-import MenuButton from '../atoms/MenuButton';
 import DraggableDialog from '../molecules/DraggableDialog';
+import PrimaryToolbar from '../organisms/PrimaryToolbar';
+import SecondaryToolbar from '../organisms/SecondaryToolbar';
 
 const defaultSettings = {
   zoom: 1,
+  defaultScore: 1,
 };
 
 const DEFAULT_MINI_PREVIEW_RATIO = 0.22913;
@@ -54,8 +38,6 @@ function getSlides(id: string, data: UploadsResponseData | null): string[] {
   const uploads = data?.data;
   return uploads?.find(({ dir }) => dir.includes(id))?.files || [];
 }
-
-const defaultComponents: DraggableGroupElement[][] = [[]];
 
 export default function TemplatePage() {
   const { id = '' } = useParams();
@@ -86,49 +68,13 @@ export default function TemplatePage() {
     getToolbarElemProps,
     getPercentToolbarElemProps,
     uncheckAll,
-  } = useToolbarElemProps<DraggableGroupElement>(defaultComponents);
-
-  const [selectedSlideIndex, setSelectedSlideIndex] = useState<number>(0);
-  const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
-
-  const totalScore = useMemo(
-    () =>
-      (components || []).reduce((pageAcc: number, componentPage: DraggableGroupElement[]) => {
-        const result = (componentPage || []).reduce((acc: number, component: DraggableGroupElement) => {
-          return acc + (component?.props?.score || 1);
-        }, 0);
-
-        return pageAcc + result;
-      }, 0),
-    [role, components]
-  );
-
-  const currentScore = useMemo(() => {
-    let _currentScore = 0;
-
-    forEachComponent(components, (component, selectedSlideIndex, selectedComponentIndex) => {
-      const correctAnswersObj: { [key: string]: boolean } = {};
-
-      const draggableElementProps = [selectedSlideIndex, selectedComponentIndex, 'props'];
-      const groupElementProps = [...draggableElementProps, 'children', 'props'];
-      const siblingsPath = [...groupElementProps, 'children'];
-
-      getComponents(siblingsPath)?.forEach((elem: any, i: number) => {
-        const formControlLabelProps = getComponents([...siblingsPath, i, 'props']);
-        correctAnswersObj[formControlLabelProps.value] = !!formControlLabelProps?.checked;
-      });
-
-      const studentAnswers = Object.keys(correctAnswersObj).filter((key) => correctAnswersObj[key]);
-
-      const correctAnswers = getComponents([...draggableElementProps, 'correctAnswers']) || [];
-
-      if (studentAnswers.sort().join(',').toLowerCase() === correctAnswers.sort().join(',').toLowerCase()) {
-        _currentScore++;
-      }
-    });
-
-    return _currentScore;
-  }, [role, components]);
+    selectedSlideIndex,
+    setSelectedSlideIndex,
+    selectedComponentIndex,
+    setSelectedComponentIndex,
+    totalScore,
+    currentScore,
+  } = useToolbarElemProps();
 
   const fetchComponents = useEndpoint<ResponseData>(`/api/components/${id}`, {
     callOnInit: true,
@@ -148,7 +94,7 @@ export default function TemplatePage() {
       return;
     }
 
-    setIsWideScreen(canvasParentRef.current.offsetWidth > canvasRef.current.offsetWidth * settings.zoom);
+    setIsWideScreen(canvasParentRef.current.offsetWidth > canvasRef.current.offsetWidth * (settings.zoom || 1));
   }, [windowSize, settings]);
 
   useEffect(() => {
@@ -273,150 +219,50 @@ export default function TemplatePage() {
   return (
     <Grid container spacing={2}>
       <Grid xs={12}>
-        <Box
-          display="flex"
-          flexDirection="row"
-          gap={1}
-          justifyContent="start"
-          alignItems="center"
-          sx={{ mx: -1, px: 1, py: 1, backgroundColor: '#f7f7f7', flex: '1 1 auto' }}
-        >
-          <>
-            <MenuButton
-              label={
-                <Stack direction="row" spacing={1}>
-                  <ZoomInIcon />
-                  {settings.zoom !== 1 ? <Box>({Math.round(settings.zoom * 100)}%)</Box> : null}
-                </Stack>
-              }
-              items={[
-                {
-                  icon: <ZoomInIcon />,
-                  label: 'Zoom In',
-                  onClick: () => {
-                    patchSettings({ zoom: Math.round(Math.min(4, settings.zoom + 0.1) * 10) / 10 });
-                  },
-                  disabled: fetchComponents.isLoading,
-                },
-                {
-                  icon: <ZoomOutIcon />,
-                  label: 'Zoom Out',
-                  onClick: () => {
-                    patchSettings({ zoom: Math.round(Math.max(0.2, settings.zoom - 0.1) * 10) / 10 });
-                  },
-                  disabled: fetchComponents.isLoading,
-                },
-                {
-                  icon: <CheckIcon sx={{ fill: settings.zoom === 0.5 ? undefined : 'transparent' }} />,
-                  label: '50%',
-                  onClick: () => {
-                    patchSettings({ zoom: 0.5 });
-                  },
-                  disabled: fetchComponents.isLoading,
-                },
-                {
-                  icon: <CheckIcon sx={{ fill: settings.zoom === 1 ? undefined : 'transparent' }} />,
-                  label: '100%',
-                  onClick: () => {
-                    patchSettings({ zoom: 1 });
-                  },
-                  disabled: fetchComponents.isLoading,
-                },
-                {
-                  icon: <CheckIcon sx={{ fill: settings.zoom === 2 ? undefined : 'transparent' }} />,
-                  label: '200%',
-                  onClick: () => {
-                    patchSettings({ zoom: 2 });
-                  },
-                  disabled: fetchComponents.isLoading,
-                },
-                {
-                  icon: <CheckIcon sx={{ fill: settings.zoom === 3 ? undefined : 'transparent' }} />,
-                  label: '300%',
-                  onClick: () => {
-                    patchSettings({ zoom: 3 });
-                  },
-                  disabled: fetchComponents.isLoading,
-                },
-              ]}
-            />
+        <PrimaryToolbar role={role} settings={settings} patchSettings={patchSettings} isLoading={isLoading}>
+          {role === 'teacher' ? (
+            <>
+              <Divider orientation="vertical" variant="middle" flexItem />
 
-            {role === 'teacher' ? (
-              <>
-                <Divider orientation="vertical" variant="middle" flexItem />
-
-                <MenuButton
-                  startIcon={<AddBoxIcon />}
-                  label="Insert"
-                  items={[
-                    {
-                      icon: <CheckBoxIcon />,
-                      label: 'Checkbox / Multiselect',
-                      onClick: () => {
-                        addToArray([selectedSlideIndex], undefined, draggableCheckboxGroupTemplate());
-                        setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
-                      },
-                      disabled: fetchComponents.isLoading,
-                    },
-                    {
-                      icon: <RadioButtonCheckedIcon />,
-                      label: 'Multiple Choice',
-                      onClick: () => {
-                        addToArray([selectedSlideIndex], undefined, draggableRadioGroupTemplate());
-                        setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
-                      },
-                      disabled: fetchComponents.isLoading,
-                    },
-                  ]}
-                />
-              </>
-            ) : null}
-
-            <Box sx={{ flex: '1 1 auto' }} />
-
-            {role === 'teacher' ? (
-              <>
-                <Divider orientation="vertical" variant="middle" flexItem />
-
-                <Typography fontSize="14px" fontWeight={500} color="rgba(0,0,0,0.7)">
-                  <span>Total points:</span>{' '}
-                  <Typography
-                    sx={{
-                      display: 'inline-block',
-                      backgroundColor: '#28a745',
-                      color: 'white',
-                      borderRadius: 1,
-                      padding: '0 5px',
-                      fontWeight: 700,
-                      fontSize: '14px',
-                      lineHeight: '21px',
-                    }}
-                  >
-                    {totalScore}
-                  </Typography>
-                </Typography>
-              </>
-            ) : showStudentsScore ? (
-              <>
-                <ActionButton onClick={() => setShowStudentsScore(false)}>Continue</ActionButton>
-                <ActionButton
-                  onClick={() => {
-                    uncheckAll();
-                    setShowStudentsScore(false);
+              <Typography fontSize="14px" fontWeight={500} color="rgba(0,0,0,0.7)">
+                <span>Total points:</span>{' '}
+                <Typography
+                  sx={{
+                    display: 'inline-block',
+                    backgroundColor: totalScore ? '#28a745' : '#ffc107',
+                    color: totalScore ? 'white' : 'black',
+                    borderRadius: 1,
+                    padding: '0 5px',
+                    fontWeight: 700,
+                    fontSize: '14px',
+                    lineHeight: '21px',
                   }}
                 >
-                  Reset
-                </ActionButton>
-                <Typography fontSize="14px" fontWeight={500} color="rgba(0,0,0,0.7)">
-                  Score: {currentScore} / {totalScore} (
-                  {(Math.round((currentScore / totalScore) * 10000) / 100).toFixed(2)} %)
+                  {totalScore}
                 </Typography>
-              </>
-            ) : (
-              <ActionButton onClick={() => setShowStudentsScore(true)}>Get my score</ActionButton>
-            )}
-          </>
-        </Box>
+              </Typography>
+            </>
+          ) : showStudentsScore ? (
+            <>
+              <ActionButton onClick={() => setShowStudentsScore(false)}>Continue</ActionButton>
+              <ActionButton
+                onClick={() => {
+                  uncheckAll();
+                  setShowStudentsScore(false);
+                }}
+              >
+                Reset
+              </ActionButton>
+              <Typography fontSize="14px" fontWeight={500} color="rgba(0,0,0,0.7)">
+                Score: {currentScore} / {totalScore} (
+                {(Math.round((currentScore / totalScore) * 10000) / 100).toFixed(2)} %)
+              </Typography>
+            </>
+          ) : (
+            <ActionButton onClick={() => setShowStudentsScore(true)}>Get my score</ActionButton>
+          )}
+        </PrimaryToolbar>
+        <SecondaryToolbar role={role} settings={settings} patchSettings={patchSettings} isLoading={isLoading} />
       </Grid>
 
       <Grid xs={12}>
@@ -563,7 +409,21 @@ export default function TemplatePage() {
               <Grid container spacing={2}>
                 <Grid xs={6}>
                   <AppTextField
-                    label="x (%)"
+                    label="Number of Points"
+                    type="number"
+                    {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'score'], {
+                      postProcessor: parseInt,
+                    })}
+                  />
+                </Grid>
+
+                <Grid xs={12}>
+                  <Divider />
+                </Grid>
+
+                <Grid xs={6}>
+                  <AppTextField
+                    label="X (%)"
                     type="number"
                     {...getPercentToolbarElemProps([
                       selectedSlideIndex,
@@ -577,7 +437,7 @@ export default function TemplatePage() {
 
                 <Grid xs={6}>
                   <AppTextField
-                    label="y (%)"
+                    label="Y (%)"
                     type="number"
                     {...getPercentToolbarElemProps([
                       selectedSlideIndex,
@@ -592,7 +452,7 @@ export default function TemplatePage() {
                 <Grid xs={6}>
                   <MuiColorInput
                     fullWidth
-                    label="background colour"
+                    label="Background Colour"
                     size="small"
                     format="hex8"
                     {...getToolbarElemProps([
@@ -608,7 +468,7 @@ export default function TemplatePage() {
                 </Grid>
                 <Grid xs={6}>
                   <AppTextField
-                    label="scale (%)"
+                    label="Scale (%)"
                     type="number"
                     value={Math.round(
                       (getComponents([
@@ -637,7 +497,7 @@ export default function TemplatePage() {
 
                 <Grid xs={6}>
                   <AppTextField
-                    label="offset left"
+                    label="Offset Left"
                     type="number"
                     {...getToolbarElemProps(
                       [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pl'],
@@ -648,7 +508,7 @@ export default function TemplatePage() {
 
                 <Grid xs={6}>
                   <AppTextField
-                    label="offset top"
+                    label="Offset Top"
                     type="number"
                     {...getToolbarElemProps(
                       [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pt'],
@@ -658,7 +518,7 @@ export default function TemplatePage() {
                 </Grid>
                 <Grid xs={6}>
                   <AppTextField
-                    label="offset right"
+                    label="Offset Right"
                     type="number"
                     {...getToolbarElemProps(
                       [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pr'],
@@ -669,7 +529,7 @@ export default function TemplatePage() {
 
                 <Grid xs={6}>
                   <AppTextField
-                    label="offset bottom"
+                    label="Offset Bottom"
                     type="number"
                     {...getToolbarElemProps(
                       [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'pb'],
@@ -679,7 +539,7 @@ export default function TemplatePage() {
                 </Grid>
                 <Grid xs={6}>
                   <AppTextField
-                    label="items gap"
+                    label="Items Gap"
                     type="number"
                     {...getToolbarElemProps(
                       [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props', 'sx', 'gap'],

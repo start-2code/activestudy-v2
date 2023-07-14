@@ -1,14 +1,16 @@
 import { createContext, useContext, useMemo } from 'react';
 import useLocalStorageState from 'use-local-storage-state';
 
-export type Role = 'teacher' | 'student';
+import { Role } from '../types';
 
 interface RoleContextType {
-  role?: Role;
+  role: Role;
   setRole?: (value: any) => void;
 }
 
-const RoleContext = createContext<RoleContextType>({});
+const RoleContext = createContext<RoleContextType>({
+  role: 'teacher',
+});
 
 export const RoleProvider = ({ children }: { children: any }) => {
   const [role, setRole] = useLocalStorageState<Role>('role', {

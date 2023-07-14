@@ -1,35 +1,16 @@
-import AddIcon from '@mui/icons-material/Add';
-import AddBoxIcon from '@mui/icons-material/AddBox';
 import HomeIcon from '@mui/icons-material/Home';
-import IndeterminateCheckBoxIcon from '@mui/icons-material/IndeterminateCheckBox';
-import ModeEditIcon from '@mui/icons-material/ModeEdit';
-import RemoveIcon from '@mui/icons-material/Remove';
-import {
-  AppBar,
-  Box,
-  Container,
-  DialogActions,
-  DialogContent,
-  Divider,
-  IconButton,
-  Toolbar,
-  Typography,
-} from '@mui/material';
-import Button from '@mui/material/Button';
+import { AppBar, Box, Container, IconButton, Toolbar } from '@mui/material';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Select, { SelectChangeEvent } from '@mui/material/Select';
 import Grid from '@mui/material/Unstable_Grid2';
-import { MuiColorInput } from 'mui-color-input';
-import React, { useEffect } from 'react';
+import React from 'react';
 import { NavLink } from 'react-router-dom';
 
 import usePageName from '../../hooks/usePageName';
-import useRole, { Role } from '../../hooks/useRole';
-import { reassignControlValues } from '../../utils/reactFromJSON.utils';
-import AppTextField from '../atoms/AppTextField';
-import DraggableDialog from './DraggableDialog';
+import useRole from '../../hooks/useRole';
+import { Role } from '../../types';
 import EditableActivityName from './EditableActivityName';
 
 interface Props {

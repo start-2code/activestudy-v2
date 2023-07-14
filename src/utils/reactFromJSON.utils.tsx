@@ -32,11 +32,11 @@ const getControlTemplate = (controlType: ElementType): ((value: string) => FormC
 const radioTemplate = getControlTemplate('Radio');
 const checkboxTemplate = getControlTemplate('Checkbox');
 
-export const draggableRadioGroupTemplate = ({ x = 0.05, y = 0.05 } = { x: 0.05, y: 0.05 }): DraggableGroupElement => ({
+export const draggableRadioGroupTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1 } = {}): DraggableGroupElement => ({
   type: 'Draggable',
   props: {
     element: 'Radio',
-    score: 1,
+    score: defaultScore,
     correctAnswers: [],
     position: { x, y },
     children: {
@@ -51,13 +51,15 @@ export const draggableRadioGroupTemplate = ({ x = 0.05, y = 0.05 } = { x: 0.05, 
   },
 });
 
-export const draggableCheckboxGroupTemplate = (
-  { x = 0.05, y = 0.05 } = { x: 0.05, y: 0.05 }
-): DraggableGroupElement => ({
+export const draggableCheckboxGroupTemplate = ({
+  x = 0.05,
+  y = 0.05,
+  defaultScore = 1,
+} = {}): DraggableGroupElement => ({
   type: 'Draggable',
   props: {
     element: 'Checkbox',
-    score: 1,
+    score: defaultScore,
     correctAnswers: [],
     position: { x, y },
     children: {

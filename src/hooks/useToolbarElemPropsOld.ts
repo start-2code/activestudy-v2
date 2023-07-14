@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 
 import { forEachComponent, setWithAppend, setWithMerge, setWithRemove } from '../utils/primitives';
 
-export default function useToolbarElemProps<DefType = any>(defaultValue: DefType[][] = [[]]) {
+export default function useToolbarElemPropsOld<DefType = any>(defaultValue: DefType[][] = [[]]) {
   const [value, setValue] = useState<DefType[][]>(defaultValue);
 
   const getValue = useCallback(

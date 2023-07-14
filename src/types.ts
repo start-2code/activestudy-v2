@@ -1,6 +1,8 @@
 import { SxProps } from '@mui/system/styleFunctionSx';
 import { v4 as uuidv4 } from 'uuid';
 
+export type Role = 'teacher' | 'student';
+
 export interface ResponseData {
   success: boolean;
   data?: any;
@@ -15,7 +17,8 @@ export interface UploadsResponseData {
 }
 
 export interface Settings {
-  zoom: number;
+  zoom?: number;
+  defaultScore?: number;
 }
 
 export type ElementType = 'Radio' | 'Checkbox';

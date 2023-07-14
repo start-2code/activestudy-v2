@@ -1,3 +1,4 @@
+import { Divider } from '@mui/material';
 import Button from '@mui/material/Button';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
@@ -8,12 +9,15 @@ import { MouseEvent, useState } from 'react';
 interface Props {
   label: any;
   startIcon?: any;
-  items?: {
-    label: string;
-    onClick: () => void;
-    icon?: any;
-    disabled?: boolean;
-  }[];
+  items?: (
+    | {
+        label: string;
+        onClick: () => void;
+        icon?: any;
+        disabled?: boolean;
+      }
+    | '---'
+  )[];
 }
 
 export default function MenuButton({ label, startIcon, items = [] }: Props) {
@@ -35,24 +39,28 @@ export default function MenuButton({ label, startIcon, items = [] }: Props) {
         aria-expanded={open ? 'true' : undefined}
         onClick={onClick}
         startIcon={startIcon}
-        sx={{ color: 'rgba(0, 0, 0, 0.7)', minWidth: 12 }}
+        sx={{ color: 'rgba(0, 0, 0, 0.7)', minWidth: 12, fontSize: 14, letterSpacing: 0.5, textTransform: 'none' }}
       >
         {label}
       </Button>
-      <Menu anchorEl={anchorEl} open={open} onClose={onClose}>
-        {items.map((item) => (
-          <MenuItem
-            key={item.label}
-            disabled={item.disabled}
-            onClick={() => {
-              item.onClick();
-              onClose();
-            }}
-          >
-            {item.icon ? <ListItemIcon>{item.icon}</ListItemIcon> : null}
-            <ListItemText>{item.label}</ListItemText>
-          </MenuItem>
-        ))}
+      <Menu anchorEl={anchorEl} open={open} onClose={onClose} elevation={2}>
+        {items.map((item) =>
+          item === '---' ? (
+            <Divider sx={{ marginTop: '4px !important', marginBottom: '4px !important' }} />
+          ) : (
+            <MenuItem
+              key={item.label}
+              disabled={item.disabled}
+              onClick={() => {
+                item?.onClick?.();
+                onClose();
+              }}
+            >
+              {item.icon ? <ListItemIcon>{item.icon}</ListItemIcon> : null}
+              <ListItemText>{item?.label}</ListItemText>
+            </MenuItem>
+          )
+        )}
       </Menu>
     </div>
   );
