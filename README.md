@@ -21,8 +21,7 @@ For Windows, when you install Ghostscript Fonts, unpack them and put into `C:\Pr
 For macOS, you can use either download pages or Homebrew package manager:
 
 ```
-brew install imagemagick
-brew install graphicsmagick
+brew install imagemagick graphicsmagick
 ```
 
 Ghostscript Fonts installation is not required for macOS.
@@ -32,7 +31,7 @@ Next, clone the repo, enter the directory and install npm packages
 ```
 git clone git@github.com:start-2code/activestudy.git
 cd activestudy
-npm install
+npm install --force
 ```
 
 ## Development

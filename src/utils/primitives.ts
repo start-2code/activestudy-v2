@@ -4,7 +4,7 @@ import get from 'lodash/get';
 import merge from 'lodash/merge';
 import set from 'lodash/set';
 
-import { DraggableGroupElement } from '../types';
+import { DraggableElement } from '../types';
 
 export const isObject = (value: any): boolean => !!value && typeof value === 'object';
 
@@ -67,8 +67,8 @@ export const setWithRemove = (target: any, path: string | string[], index: any) 
 };
 
 export const forEachComponent = (
-  components: DraggableGroupElement[][],
-  callback: (component: DraggableGroupElement, selectedSlideIndex: number, selectedComponentIndex: number) => any
+  components: DraggableElement[][],
+  callback: (component: DraggableElement, selectedSlideIndex: number, selectedComponentIndex: number) => any
 ) => {
   components?.forEach((componentPage, selectedSlideIndex) => {
     componentPage?.forEach((component, selectedComponentIndex) => {
@@ -76,3 +76,11 @@ export const forEachComponent = (
     });
   });
 };
+
+export function toNormalizedString(rawString: string = '') {
+  return `${rawString}`
+    .split(/[\n\s\t]+/)
+    .map((word) => word.trim())
+    .join(' ')
+    .trim();
+}

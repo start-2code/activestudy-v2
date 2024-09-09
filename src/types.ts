@@ -1,5 +1,4 @@
 import { SxProps } from '@mui/system/styleFunctionSx';
-import { v4 as uuidv4 } from 'uuid';
 
 export type Role = 'teacher' | 'student';
 
@@ -21,11 +20,12 @@ export interface Settings {
   defaultScore?: number;
 }
 
-export type ElementType = 'Radio' | 'Checkbox';
-export type ElementGroupType = 'RadioGroup' | 'FormGroup';
+export type ElementType = 'Radio' | 'Checkbox' | 'FreeText';
+
+export type ControlType = 'Radio' | 'Checkbox';
 
 export interface ControlObject {
-  type: ElementType;
+  type: ControlType;
 }
 
 export interface FormControlLabelElement {
@@ -38,21 +38,42 @@ export interface FormControlLabelElement {
   };
 }
 
-export interface DraggableGroupElement {
+export interface RadioGroupSubType {
+  type: 'RadioGroup';
+  props: {
+    name: string;
+    row: boolean;
+    sx: SxProps;
+    children?: FormControlLabelElement[];
+  };
+}
+
+export interface FormGroupSubType {
+  type: 'FormGroup';
+  props: {
+    name: string;
+    row: boolean;
+    sx: SxProps;
+    children?: FormControlLabelElement[];
+  };
+}
+
+export interface TextFieldSubType {
+  type: 'TextField';
+  props: {
+    name: string;
+    label?: string;
+    value?: string;
+    sx: SxProps;
+  };
+}
+
+export interface DraggableElement {
   type: 'Draggable';
   props: {
-    element: ElementType;
     score: number;
     correctAnswers: string[];
     position: { x: number; y: number };
-    children: {
-      type: ElementGroupType;
-      props: {
-        row: false;
-        name: string;
-        children: FormControlLabelElement[];
-        sx: SxProps;
-      };
-    };
+    children?: RadioGroupSubType | FormGroupSubType | TextFieldSubType;
   };
 }

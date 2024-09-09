@@ -1,5 +1,5 @@
-import { TextField, TextFieldProps } from '@mui/material';
-import { BaseTextFieldProps, OutlinedTextFieldProps, TextFieldVariants } from '@mui/material/TextField/TextField';
+import { TextField } from '@mui/material';
+import { OutlinedTextFieldProps, TextFieldVariants } from '@mui/material/TextField/TextField';
 import React from 'react';
 
 interface Props extends Omit<OutlinedTextFieldProps, 'variant'> {

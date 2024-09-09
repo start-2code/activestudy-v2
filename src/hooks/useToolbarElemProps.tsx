@@ -1,14 +1,14 @@
 import clone from 'lodash/clone';
 import get from 'lodash/get';
 import set from 'lodash/set';
-import { createContext, Dispatch, SetStateAction, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, Dispatch, SetStateAction, useCallback, useContext, useMemo, useState } from 'react';
 
-import { DraggableGroupElement } from '../types';
-import { forEachComponent, setWithAppend, setWithMerge, setWithRemove } from '../utils/primitives';
+import { DraggableElement } from '../types';
+import { forEachComponent, setWithAppend, setWithMerge, setWithRemove, toNormalizedString } from '../utils/primitives';
 
 interface ToolbarElemPropsContextType {
-  value: DraggableGroupElement[][];
-  setValue: Dispatch<SetStateAction<DraggableGroupElement[][]>>;
+  value: DraggableElement[][];
+  setValue: Dispatch<SetStateAction<DraggableElement[][]>>;
   getValue: (path: string | any[]) => any;
   patchValue: (path: string | any[], value: any) => void;
   addToArray: (path: string | any[], index?: number, value?: any) => void;
@@ -57,10 +57,10 @@ const ToolbarElemPropsContext = createContext<ToolbarElemPropsContextType>({
   currentScore: 0,
 });
 
-const defaultValue: DraggableGroupElement[][] = [[]];
+const defaultValue: DraggableElement[][] = [[]];
 
 export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
-  const [value, setValue] = useState<DraggableGroupElement[][]>(defaultValue);
+  const [value, setValue] = useState<DraggableElement[][]>(defaultValue);
 
   const [selectedSlideIndex, setSelectedSlideIndex] = useState<number>(0);
   const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
@@ -86,7 +86,14 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
         const groupElementProps = [...draggableElementProps, 'children', 'props'];
         const siblingsPath = [...groupElementProps, 'children'];
 
-        get(prevValue, siblingsPath)?.forEach((elem: any, i: number) => {
+        const siblingsList = get(prevValue, siblingsPath);
+
+        if (!siblingsList) {
+          set(prevValue, [...groupElementProps, 'value'], '');
+          return;
+        }
+
+        siblingsList?.forEach((elem: any, i: number) => {
           set(prevValue, [...siblingsPath, i, 'props', 'checked'], false);
         });
       });
@@ -152,8 +159,8 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
   const totalScore = useMemo(
     () =>
-      (value || []).reduce((pageAcc: number, componentPage: DraggableGroupElement[]) => {
-        const result = (componentPage || []).reduce((acc: number, component: DraggableGroupElement) => {
+      (value || []).reduce((pageAcc: number, componentPage: DraggableElement[]) => {
+        const result = (componentPage || []).reduce((acc: number, component: DraggableElement) => {
           return acc + (component?.props?.score ?? 1);
         }, 0);
 
@@ -171,15 +178,24 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
       const draggableElementProps = [selectedSlideIndex, selectedComponentIndex, 'props'];
       const groupElementProps = [...draggableElementProps, 'children', 'props'];
       const siblingsPath = [...groupElementProps, 'children'];
+      const textAreaValuePath = [...groupElementProps, 'value'];
+      const siblingsList = getValue(siblingsPath);
+      const correctAnswers = getValue([...draggableElementProps, 'correctAnswers']) || [];
 
-      getValue(siblingsPath)?.forEach((elem: any, i: number) => {
+      if (!siblingsList) {
+        const textAreaValue = getValue(textAreaValuePath);
+        if (toNormalizedString(textAreaValue) === toNormalizedString(correctAnswers?.[0] || '')) {
+          _currentScore += getValue([...draggableElementProps, 'score']) ?? 1;
+        }
+        return;
+      }
+
+      siblingsList?.forEach((elem: any, i: number) => {
         const formControlLabelProps = getValue([...siblingsPath, i, 'props']);
         correctAnswersObj[formControlLabelProps.value] = !!formControlLabelProps?.checked;
       });
 
       const studentAnswers = Object.keys(correctAnswersObj).filter((key) => correctAnswersObj[key]);
-
-      const correctAnswers = getValue([...draggableElementProps, 'correctAnswers']) || [];
 
       if (studentAnswers.sort().join(',').toLowerCase() === correctAnswers.sort().join(',').toLowerCase()) {
         _currentScore += getValue([...draggableElementProps, 'score']) ?? 1;

@@ -1,4 +1,4 @@
-import { Box, Checkbox, FormGroup } from '@mui/material';
+import { Box, Checkbox, FormGroup, TextField } from '@mui/material';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
@@ -6,16 +6,17 @@ import AlphanumericEncoder from 'alphanumeric-encoder';
 import clsx from 'clsx';
 import get from 'lodash/get';
 import { Resizable } from 're-resizable';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Draggable from 'react-draggable';
 import { v4 as uuidv4 } from 'uuid';
 
 import useRole from '../hooks/useRole';
-import { ControlObject, DraggableGroupElement, ElementType, FormControlLabelElement, Settings } from '../types';
+import { ControlObject, ControlType, DraggableElement, FormControlLabelElement, Settings } from '../types';
+import { toNormalizedString } from './primitives';
 
 const alphanumericEncoder: AlphanumericEncoder = new AlphanumericEncoder();
 
-const getControlTemplate = (controlType: ElementType): ((value: string) => FormControlLabelElement) => {
+const getControlTemplate = (controlType: ControlType): ((value: string) => FormControlLabelElement) => {
   return (value = '') => ({
     type: 'FormControlLabel',
     props: {
@@ -32,10 +33,9 @@ const getControlTemplate = (controlType: ElementType): ((value: string) => FormC
 const radioTemplate = getControlTemplate('Radio');
 const checkboxTemplate = getControlTemplate('Checkbox');
 
-export const draggableRadioGroupTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1 } = {}): DraggableGroupElement => ({
+export const draggableRadioGroupTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1 } = {}): DraggableElement => ({
   type: 'Draggable',
   props: {
-    element: 'Radio',
     score: defaultScore,
     correctAnswers: [],
     position: { x, y },
@@ -51,14 +51,9 @@ export const draggableRadioGroupTemplate = ({ x = 0.05, y = 0.05, defaultScore =
   },
 });
 
-export const draggableCheckboxGroupTemplate = ({
-  x = 0.05,
-  y = 0.05,
-  defaultScore = 1,
-} = {}): DraggableGroupElement => ({
+export const draggableCheckboxGroupTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1 } = {}): DraggableElement => ({
   type: 'Draggable',
   props: {
-    element: 'Checkbox',
     score: defaultScore,
     correctAnswers: [],
     position: { x, y },
@@ -69,6 +64,23 @@ export const draggableCheckboxGroupTemplate = ({
         name: uuidv4(),
         children: [checkboxTemplate('A'), checkboxTemplate('B'), checkboxTemplate('C')],
         sx: { pl: 1, pt: 1, pr: 1, pb: 1, gap: 1, backgroundColor: '#00000000' },
+      },
+    },
+  },
+});
+
+export const draggableTextAreaTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1 } = {}): DraggableElement => ({
+  type: 'Draggable',
+  props: {
+    score: defaultScore,
+    correctAnswers: ['Type your answer here'],
+    position: { x, y },
+    children: {
+      type: 'TextField',
+      props: {
+        name: uuidv4(),
+        value: 'Type your answer here',
+        sx: { zoom: 1, pl: 1, pt: 1, pr: 1, pb: 1, backgroundColor: '#ffffffff' },
       },
     },
   },
@@ -111,7 +123,9 @@ interface GetComponentMappingProps {
   selectedComponentIndex: number;
   setSelectedComponentIndex?: (index: number) => void;
   setCoords?: (index: number, position: { x: number; y: number }) => void;
+  setTextValue?: (index: number, value: any) => void;
   setZoom?: (index: number, zoom: number) => void;
+  setDims?: (index: number, { width, height }: { width: number; height: number }) => void;
   markChecked?: (control: ControlObject, controlIndex: number, checked: boolean) => void;
   openModal?: () => void;
 }
@@ -122,7 +136,9 @@ export const getComponentMapping = ({
   selectedComponentIndex,
   setSelectedComponentIndex,
   setCoords,
+  setTextValue,
   setZoom,
+  setDims,
   markChecked,
   openModal,
 }: GetComponentMappingProps) => ({
@@ -142,21 +158,32 @@ export const getComponentMapping = ({
     const [width, setWidth] = useState<undefined | number>(undefined);
     const [height, setHeight] = useState<undefined | number>(undefined);
 
+    const siblingsPath = useMemo(() => {
+      return ['props', 'children'];
+    }, []);
+
+    const siblingsList = useMemo(() => {
+      return get(children, siblingsPath);
+    }, [children, siblingsPath]);
+
     const isCorrect = useMemo(() => {
-      const correctAnswersObj: { [key: string]: boolean } = {};
+      if (!siblingsList) {
+        const textAreaValue = get(children, ['props', 'value']);
 
-      const groupElementProps = ['props'];
-      const siblingsPath = [...groupElementProps, 'children'];
+        return toNormalizedString(textAreaValue) === toNormalizedString(correctAnswers?.[0] || '');
+      }
 
-      get(children, siblingsPath)?.forEach((elem: any, i: number) => {
-        const formControlLabelProps = get(children, [...siblingsPath, i, 'props']);
-        correctAnswersObj[formControlLabelProps.value] = !!formControlLabelProps?.checked;
+      const currentAnswersObj: { [key: string]: boolean } = {};
+
+      siblingsList?.forEach((elem: any) => {
+        const formControlLabelProps = get(elem, ['props']);
+        currentAnswersObj[formControlLabelProps.value] = !!formControlLabelProps?.checked;
       });
 
-      const studentAnswers = Object.keys(correctAnswersObj).filter((key) => correctAnswersObj[key]);
+      const studentAnswers = Object.keys(currentAnswersObj).filter((key) => currentAnswersObj[key]);
 
       return studentAnswers.sort().join(',').toLowerCase() === correctAnswers.sort().join(',').toLowerCase();
-    }, [children, correctAnswers]);
+    }, [children, correctAnswers, siblingsList]);
 
     const onStop = (event: MouseEvent, { x, y }: any) => {
       const parent = ref.current.parentNode;
@@ -195,6 +222,7 @@ export const getComponentMapping = ({
         cancel="[class^=Resizable-]"
         position={{ x: 0, y: 0 }}
         scale={settings.zoom}
+        defaultClassName={`Draggable propIndex-${propIndex}`}
         {...props}
       >
         <div ref={ref} style={style as any} onMouseOver={onMouseOver} onDoubleClick={openModal}>
@@ -216,7 +244,11 @@ export const getComponentMapping = ({
                 const nextWidth = (width || parseInt(ref.style.width) || 100) + delta.width;
                 const nextHeight = (height || parseInt(ref.style.height) || 100) + delta.height;
 
-                setZoom && setZoom(propIndex, Math.min(nextWidth, nextHeight) / 100);
+                if (siblingsList) {
+                  setZoom?.(propIndex, Math.min(nextWidth, nextHeight) / 100);
+                } else {
+                  setDims?.(propIndex, { width: nextWidth, height: nextHeight });
+                }
               }}
               onResizeStop={(e, direction, ref, delta) => {
                 const nextWidth = (width || parseInt(ref.style.width) || 100) + delta.width;
@@ -225,7 +257,11 @@ export const getComponentMapping = ({
                 setWidth(nextWidth);
                 setHeight(nextHeight);
 
-                setZoom && setZoom(propIndex, Math.min(nextWidth, nextHeight) / 100);
+                if (siblingsList) {
+                  setZoom?.(propIndex, Math.min(nextWidth, nextHeight) / 100);
+                } else {
+                  setDims?.(propIndex, { width: nextWidth, height: nextHeight });
+                }
               }}
             >
               <div
@@ -267,6 +303,31 @@ export const getComponentMapping = ({
       <FormGroup key={propKey} row={row} className={clsx(className, row ? 'Group-row' : 'Group-column')} {...props} />
     );
   },
+  TextField: ({ propKey, propIndex, _type, className, sx: { backgroundColor, ...sx }, ...props }: any) => {
+    return (
+      <TextField
+        key={propKey}
+        multiline
+        fullWidth
+        className={clsx(className)}
+        inputProps={{ sx: { width: '100%', height: '100% !important' } }}
+        InputProps={{ sx: { width: '100%', height: '100%', backgroundColor } }}
+        sx={sx}
+        {...props}
+        onChange={(e: any) => {
+          const idx = parseInt(
+            (
+              (Array.from(e.target?.closest('.Draggable')?.classList) as string[])?.find?.((className) =>
+                className.includes('propIndex-')
+              ) || ''
+            ).replace('propIndex-', '')
+          );
+
+          setTextValue?.(idx, e.target.value);
+        }}
+      />
+    );
+  },
   FormControlLabel: ({ propKey, propIndex, _type, control, ...props }: any) => (
     <FormControlLabel
       key={propKey}
@@ -284,5 +345,5 @@ export const getComponentMapping = ({
   // Checkbox: ({ propKey, propIndex, _type, ...props }: any) => (
   //   <Checkbox key={propKey} readOnly disabled className="test-Checkbox-2" {...props} label={props.value} />
   // ),
-  Box: ({ propKey, propIndex, _type, ...props }: any) => <Box key={propKey} {...props} />,
+  // Box: ({ propKey, propIndex, _type, ...props }: any) => <Box key={propKey} {...props} />,
 });

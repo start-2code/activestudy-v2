@@ -2,6 +2,7 @@ import AddBoxIcon from '@mui/icons-material/AddBox';
 import CheckIcon from '@mui/icons-material/Check';
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
 import RadioButtonCheckedIcon from '@mui/icons-material/RadioButtonChecked';
+import TextFieldsIcon from '@mui/icons-material/TextFields';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import { Box, Divider, Stack } from '@mui/material';
@@ -9,7 +10,11 @@ import React from 'react';
 
 import useToolbarElemProps from '../../hooks/useToolbarElemProps';
 import { Role, Settings } from '../../types';
-import { draggableCheckboxGroupTemplate, draggableRadioGroupTemplate } from '../../utils/reactFromJSON.utils';
+import {
+  draggableCheckboxGroupTemplate,
+  draggableRadioGroupTemplate,
+  draggableTextAreaTemplate,
+} from '../../utils/reactFromJSON.utils';
 import MenuButton from '../atoms/MenuButton';
 
 interface Props {
@@ -121,6 +126,19 @@ export default function SecondaryToolbar({ children, role, settings, patchSettin
                       [selectedSlideIndex],
                       undefined,
                       draggableRadioGroupTemplate({ defaultScore: settings?.defaultScore })
+                    );
+                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                  },
+                  disabled: isLoading,
+                },
+                {
+                  icon: <TextFieldsIcon />,
+                  label: 'Free Text Input',
+                  onClick: () => {
+                    addToArray(
+                      [selectedSlideIndex],
+                      undefined,
+                      draggableTextAreaTemplate({ defaultScore: settings?.defaultScore })
                     );
                     setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
                   },
