@@ -1,10 +1,9 @@
 import { Divider } from '@mui/material';
 import Grid from '@mui/material/Unstable_Grid2';
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import useEndpoint from '../../hooks/useEndpoint';
-import usePageName from '../../hooks/usePageName';
 import useRole from '../../hooks/useRole';
 import { UploadsResponseData } from '../../types';
 import { templateIdToDateString } from '../../utils/primitives';

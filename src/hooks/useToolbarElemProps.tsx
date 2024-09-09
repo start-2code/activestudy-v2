@@ -34,6 +34,8 @@ interface ToolbarElemPropsContextType {
   setSelectedSlideIndex: Dispatch<SetStateAction<number>>;
   selectedComponentIndex: number;
   setSelectedComponentIndex: Dispatch<SetStateAction<number>>;
+  resizedComponentIndex: number;
+  setResizedComponentIndex: Dispatch<SetStateAction<number>>;
   totalScore: number;
   currentScore: number;
 }
@@ -53,6 +55,8 @@ const ToolbarElemPropsContext = createContext<ToolbarElemPropsContextType>({
   setSelectedSlideIndex: () => {},
   selectedComponentIndex: -1,
   setSelectedComponentIndex: () => {},
+  resizedComponentIndex: -1,
+  setResizedComponentIndex: () => {},
   totalScore: 0,
   currentScore: 0,
 });
@@ -64,6 +68,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
   const [selectedSlideIndex, setSelectedSlideIndex] = useState<number>(0);
   const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
+  const [resizedComponentIndex, setResizedComponentIndex] = useState<number>(-1);
 
   const getValue = useCallback(
     (path: string | any[]): any => {
@@ -74,6 +79,11 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
   const patchValue = useCallback((path: string | any[], value: any) => {
     setValue((prevValue: any) => {
+      if (JSON.stringify(get(prevValue, path)) === JSON.stringify(value)) {
+        // do nothing if value already matches
+        return prevValue;
+      }
+
       setWithMerge(prevValue, path, value);
       return clone(prevValue);
     });
@@ -83,13 +93,15 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     setValue((prevValue: any) => {
       forEachComponent(prevValue, (component, selectedSlideIndex, selectedComponentIndex) => {
         const draggableElementProps = [selectedSlideIndex, selectedComponentIndex, 'props'];
-        const groupElementProps = [...draggableElementProps, 'children', 'props'];
-        const siblingsPath = [...groupElementProps, 'children'];
+        const subElementTypePath = [...draggableElementProps, 'children', 'type'];
+        const subElementType = get(prevValue, subElementTypePath);
+        const subElementPropsPath = [...draggableElementProps, 'children', 'props'];
+        const siblingsPath = [...subElementPropsPath, 'children'];
 
         const siblingsList = get(prevValue, siblingsPath);
 
         if (!siblingsList) {
-          set(prevValue, [...groupElementProps, 'value'], '');
+          set(prevValue, [...subElementPropsPath, 'value'], subElementType === 'DoubleTextField' ? ['', ''] : '');
           return;
         }
 
@@ -114,8 +126,11 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
   const addToArray = useCallback((path: string | any[], index?: number, value?: any) => {
     setValue((prevValue: any) => {
-      setWithAppend(prevValue, path, index, value);
-      return clone(prevValue);
+      const nextValue = clone(prevValue);
+
+      setWithAppend(nextValue, path, index, value);
+
+      return nextValue;
     });
   }, []);
 
@@ -184,7 +199,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
       if (!siblingsList) {
         const textAreaValue = getValue(textAreaValuePath);
-        if (toNormalizedString(textAreaValue) === toNormalizedString(correctAnswers?.[0] || '')) {
+        if (toNormalizedString(textAreaValue) === toNormalizedString(correctAnswers)) {
           _currentScore += getValue([...draggableElementProps, 'score']) ?? 1;
         }
         return;
@@ -221,6 +236,8 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
       setSelectedSlideIndex,
       selectedComponentIndex,
       setSelectedComponentIndex,
+      resizedComponentIndex,
+      setResizedComponentIndex,
       totalScore,
       currentScore,
     };
@@ -239,6 +256,8 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     setSelectedSlideIndex,
     selectedComponentIndex,
     setSelectedComponentIndex,
+    resizedComponentIndex,
+    setResizedComponentIndex,
     totalScore,
     currentScore,
   ]);

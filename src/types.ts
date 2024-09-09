@@ -68,12 +68,22 @@ export interface TextFieldSubType {
   };
 }
 
+export interface DoubleTextFieldSubType {
+  type: 'DoubleTextField';
+  props: {
+    name: string;
+    label?: string;
+    value?: string[];
+    sx: SxProps;
+  };
+}
+
 export interface DraggableElement {
   type: 'Draggable';
   props: {
     score: number;
     correctAnswers: string[];
     position: { x: number; y: number };
-    children?: RadioGroupSubType | FormGroupSubType | TextFieldSubType;
+    children?: RadioGroupSubType | FormGroupSubType | TextFieldSubType | DoubleTextFieldSubType;
   };
 }

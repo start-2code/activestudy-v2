@@ -72,6 +72,8 @@ export default function TemplatePage() {
     setSelectedSlideIndex,
     selectedComponentIndex,
     setSelectedComponentIndex,
+    resizedComponentIndex,
+    setResizedComponentIndex,
     totalScore,
     currentScore,
   } = useToolbarElemProps();
@@ -136,11 +138,14 @@ export default function TemplatePage() {
   }, [subComponentPropsPath]);
 
   const setDims = useCallback(
-    (index: number, { width, height }: { width: number; height: number }) => {
-      patchComponents([...subComponentPropsPath, 'sx', 'width'], width);
-      patchComponents([...subComponentPropsPath, 'sx', 'height'], height);
+    (index: number, { width, height }: { width: number | 'auto'; height: number | 'auto' }) => {
+      if (getComponents(subComponentPropsPath)) {
+        patchComponents([...subComponentPropsPath, 'sx', 'width'], width);
+        patchComponents([...subComponentPropsPath, 'sx', 'height'], height);
+        return;
+      }
     },
-    [patchComponents, subComponentPropsPath]
+    [getComponents, patchComponents, subComponentPropsPath]
   );
 
   const zoom = useMemo(() => {
@@ -169,9 +174,11 @@ export default function TemplatePage() {
 
   const componentMappingMini = useMemo(() => {
     return getComponentMapping({
+      renderType: 'mini',
       settings,
       showStudentsScore: false,
       selectedComponentIndex: -1,
+      resizedComponentIndex: -1,
       setCoords: (index, { x, y }) => {
         patchComponents([selectedSlideIndex, index, 'props', 'position'], { x, y });
       },
@@ -182,20 +189,27 @@ export default function TemplatePage() {
 
   const componentMapping = useMemo(() => {
     return getComponentMapping({
+      renderType: 'full',
       settings,
       showStudentsScore,
       selectedComponentIndex,
       setSelectedComponentIndex,
+      resizedComponentIndex,
+      setResizedComponentIndex,
       setCoords: (index, { x, y }) => {
         patchComponents([selectedSlideIndex, index, 'props', 'position'], { x, y });
       },
       setTextValue: (index, value) => {
-        const draggableElementProps = [selectedSlideIndex, selectedComponentIndex, 'props'];
+        if (index === -1) {
+          return;
+        }
+
+        const draggableElementProps = [selectedSlideIndex, index, 'props'];
 
         patchComponents([...draggableElementProps, 'children', 'props', 'value'], value);
 
         if (role === 'teacher') {
-          patchComponents([...draggableElementProps, 'correctAnswers'], [value]);
+          patchComponents([...draggableElementProps, 'correctAnswers'], Array.isArray(value) ? value : [value]);
         }
       },
       setDims,

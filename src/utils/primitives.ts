@@ -1,5 +1,4 @@
 import dayjs from 'dayjs';
-import cloneDeep from 'lodash/cloneDeep';
 import get from 'lodash/get';
 import merge from 'lodash/merge';
 import set from 'lodash/set';
@@ -42,12 +41,16 @@ export const setWithAppend = (target: any, path: string | string[], index?: numb
     );
   }
 
-  const finalIndex = index === undefined ? oldValue.length - 1 : index;
-  const nextItem = value !== undefined ? value : cloneDeep(oldValue[finalIndex]);
+  if (index === undefined) {
+    const nextValue = [...oldValue, value];
+    set(target, path, [...oldValue, value]);
+    return nextValue.length - 1;
+  }
 
-  set(target, path, [...oldValue.slice(0, finalIndex), nextItem, ...oldValue.slice(finalIndex)]);
+  const nextValue = [...oldValue.slice(0, index), value, ...oldValue.slice(index)];
+  set(target, path, nextValue);
 
-  return finalIndex + 1;
+  return index;
 };
 
 export const setWithRemove = (target: any, path: string | string[], index: any) => {
@@ -77,7 +80,11 @@ export const forEachComponent = (
   });
 };
 
-export function toNormalizedString(rawString: string = '') {
+export function toNormalizedString(rawString: any = ''): string {
+  if (Array.isArray(rawString)) {
+    return rawString.map((item: any) => toNormalizedString(item)).join(' ');
+  }
+
   return `${rawString}`
     .split(/[\n\s\t]+/)
     .map((word) => word.trim())

@@ -1,12 +1,12 @@
-import { Box, Checkbox, FormGroup, TextField } from '@mui/material';
+import { Box, Checkbox, FormGroup, Stack, TextField } from '@mui/material';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import AlphanumericEncoder from 'alphanumeric-encoder';
 import clsx from 'clsx';
 import get from 'lodash/get';
-import { Resizable } from 're-resizable';
-import React, { useMemo, useRef, useState } from 'react';
+import { Resizable, ResizeCallback } from 're-resizable';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Draggable from 'react-draggable';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -51,7 +51,7 @@ export const draggableRadioGroupTemplate = ({ x = 0.05, y = 0.05, defaultScore =
   },
 });
 
-export const draggableCheckboxGroupTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1 } = {}): DraggableElement => ({
+export const draggableCheckboxGroupTemplate = ({ x = 0.1, y = 0.05, defaultScore = 1 } = {}): DraggableElement => ({
   type: 'Draggable',
   props: {
     score: defaultScore,
@@ -69,7 +69,7 @@ export const draggableCheckboxGroupTemplate = ({ x = 0.05, y = 0.05, defaultScor
   },
 });
 
-export const draggableTextAreaTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1 } = {}): DraggableElement => ({
+export const draggableTextAreaTemplate = ({ x = 0.05, y = 0.1, defaultScore = 1 } = {}): DraggableElement => ({
   type: 'Draggable',
   props: {
     score: defaultScore,
@@ -80,6 +80,23 @@ export const draggableTextAreaTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1
       props: {
         name: uuidv4(),
         value: 'Type your answer here',
+        sx: { zoom: 1, pl: 1, pt: 1, pr: 1, pb: 1, backgroundColor: '#ffffffff' },
+      },
+    },
+  },
+});
+
+export const draggableDoubleTextAreaTemplate = ({ x = 0.1, y = 0.1, defaultScore = 1 } = {}): DraggableElement => ({
+  type: 'Draggable',
+  props: {
+    score: defaultScore,
+    correctAnswers: ['Text 1', 'Text 2'],
+    position: { x, y },
+    children: {
+      type: 'DoubleTextField',
+      props: {
+        name: uuidv4(),
+        value: ['Text 1', 'Text 2'],
         sx: { zoom: 1, pl: 1, pt: 1, pr: 1, pb: 1, backgroundColor: '#ffffffff' },
       },
     },
@@ -118,23 +135,29 @@ export const reassignControlValues = ({
 };
 
 interface GetComponentMappingProps {
+  renderType: 'mini' | 'full';
   settings: Settings;
   showStudentsScore: boolean;
   selectedComponentIndex: number;
   setSelectedComponentIndex?: (index: number) => void;
+  resizedComponentIndex: number;
+  setResizedComponentIndex?: (index: number) => void;
   setCoords?: (index: number, position: { x: number; y: number }) => void;
   setTextValue?: (index: number, value: any) => void;
   setZoom?: (index: number, zoom: number) => void;
-  setDims?: (index: number, { width, height }: { width: number; height: number }) => void;
+  setDims?: (index: number, { width, height }: { width: number | 'auto'; height: number | 'auto' }) => void;
   markChecked?: (control: ControlObject, controlIndex: number, checked: boolean) => void;
   openModal?: () => void;
 }
 
 export const getComponentMapping = ({
+  renderType,
   settings,
   showStudentsScore,
   selectedComponentIndex,
   setSelectedComponentIndex,
+  resizedComponentIndex,
+  setResizedComponentIndex,
   setCoords,
   setTextValue,
   setZoom,
@@ -154,9 +177,10 @@ export const getComponentMapping = ({
     ...props
   }: any) => {
     const ref = useRef<any>();
+    const id = useId();
     const { role } = useRole();
-    const [width, setWidth] = useState<undefined | number>(undefined);
-    const [height, setHeight] = useState<undefined | number>(undefined);
+
+    const boxDims = useRef<any>({ initWidth: undefined, initHeight: undefined, width: undefined, height: undefined });
 
     const siblingsPath = useMemo(() => {
       return ['props', 'children'];
@@ -170,7 +194,7 @@ export const getComponentMapping = ({
       if (!siblingsList) {
         const textAreaValue = get(children, ['props', 'value']);
 
-        return toNormalizedString(textAreaValue) === toNormalizedString(correctAnswers?.[0] || '');
+        return toNormalizedString(textAreaValue) === toNormalizedString(correctAnswers);
       }
 
       const currentAnswersObj: { [key: string]: boolean } = {};
@@ -185,7 +209,11 @@ export const getComponentMapping = ({
       return studentAnswers.sort().join(',').toLowerCase() === correctAnswers.sort().join(',').toLowerCase();
     }, [children, correctAnswers, siblingsList]);
 
-    const onStop = (event: MouseEvent, { x, y }: any) => {
+    const onDragStart = () => {
+      setResizedComponentIndex?.(propIndex);
+    };
+
+    const onDragStop = (event: MouseEvent, { x, y }: any) => {
       const parent = ref.current.parentNode;
 
       const prevPosition = {
@@ -199,6 +227,7 @@ export const getComponentMapping = ({
       };
 
       setCoords?.(propIndex, coords);
+      setResizedComponentIndex?.(-1);
     };
 
     const style = useMemo(() => {
@@ -210,23 +239,75 @@ export const getComponentMapping = ({
     }, [position.x, position.y]);
 
     const onMouseOver = () => {
-      setSelectedComponentIndex?.(propIndex);
+      if ([propIndex, -1].includes(resizedComponentIndex)) {
+        setSelectedComponentIndex?.(propIndex);
+      }
     };
+
+    const onResize = useCallback(
+      ((e, direction, ref, delta) => {
+        if (e.type === 'mousemove' && !boxDims.current.initWidth) {
+          setResizedComponentIndex?.(propIndex);
+          boxDims.current.initWidth = ref.offsetWidth;
+          boxDims.current.initHeight = ref.offsetHeight;
+        }
+
+        const nextWidth = boxDims.current.initWidth + delta.width;
+        const nextHeight = boxDims.current.initHeight + delta.height;
+
+        if (siblingsList) {
+          setZoom?.(propIndex, Math.min(nextWidth, nextHeight) / 100);
+        } else {
+          setDims?.(propIndex, { width: nextWidth - 4, height: nextHeight - 4 });
+        }
+
+        if (e.type === 'mouseup') {
+          boxDims.current.initWidth = undefined;
+          boxDims.current.initHeight = undefined;
+          setResizedComponentIndex?.(-1);
+        }
+      }) as ResizeCallback,
+      []
+    );
+
+    const teacherBorderStyle = useMemo(() => {
+      return {
+        ...(selectedComponentIndex === propIndex
+          ? { border: '2px dashed green' }
+          : { border: '2px dashed transparent' }),
+      };
+    }, [propIndex]);
+
+    const studentBorderStyle = useMemo(() => {
+      return {
+        border: !showStudentsScore ? '2px dashed transparent' : isCorrect ? '2px dashed lightgreen' : '2px dashed red',
+      };
+    }, [isCorrect]);
 
     return (
       <Draggable
         key={propKey}
-        onStop={onStop}
+        onStart={onDragStart}
+        onStop={onDragStop}
         bounds="parent"
-        disabled={role === 'student'}
-        cancel="[class^=Resizable-]"
+        disabled={renderType === 'mini' || role === 'student' || ![propIndex, -1].includes(resizedComponentIndex)}
+        cancel={`[class^=Resizable-]`}
         position={{ x: 0, y: 0 }}
         scale={settings.zoom}
         defaultClassName={`Draggable propIndex-${propIndex}`}
         {...props}
       >
-        <div ref={ref} style={style as any} onMouseOver={onMouseOver} onDoubleClick={openModal}>
-          {role === 'teacher' ? (
+        <Box
+          ref={ref}
+          sx={{
+            pointerEvents: renderType === 'mini' ? 'none' : undefined,
+          }}
+          style={style as any}
+          onMouseOver={onMouseOver}
+          onDoubleClick={openModal}
+          className={id}
+        >
+          {role === 'teacher' && [propIndex, -1].includes(resizedComponentIndex) ? (
             <Resizable
               className="Resizable"
               handleClasses={{
@@ -239,57 +320,19 @@ export const getComponentMapping = ({
                 bottomLeft: 'Resizable-bottomLeft',
                 topLeft: 'Resizable-topLeft',
               }}
+              scale={settings.zoom}
               size={{ width: 'auto', height: 'auto' }}
-              onResize={(e, direction, ref, delta) => {
-                const nextWidth = (width || parseInt(ref.style.width) || 100) + delta.width;
-                const nextHeight = (height || parseInt(ref.style.height) || 100) + delta.height;
-
-                if (siblingsList) {
-                  setZoom?.(propIndex, Math.min(nextWidth, nextHeight) / 100);
-                } else {
-                  setDims?.(propIndex, { width: nextWidth, height: nextHeight });
-                }
-              }}
-              onResizeStop={(e, direction, ref, delta) => {
-                const nextWidth = (width || parseInt(ref.style.width) || 100) + delta.width;
-                const nextHeight = (height || parseInt(ref.style.height) || 100) + delta.height;
-
-                setWidth(nextWidth);
-                setHeight(nextHeight);
-
-                if (siblingsList) {
-                  setZoom?.(propIndex, Math.min(nextWidth, nextHeight) / 100);
-                } else {
-                  setDims?.(propIndex, { width: nextWidth, height: nextHeight });
-                }
-              }}
+              onResize={onResize}
+              onResizeStop={onResize}
             >
-              <div
-                style={{
-                  ...(selectedComponentIndex === propIndex
-                    ? { border: '2px dashed green' }
-                    : { border: '2px dashed transparent' }),
-                }}
-              >
-                {children}
-              </div>
+              <Box sx={teacherBorderStyle}>{children}</Box>
             </Resizable>
           ) : (
-            <Box className="Resizable">
-              <div
-                style={{
-                  border: !showStudentsScore
-                    ? '2px dashed transparent'
-                    : isCorrect
-                    ? '2px dashed lightgreen'
-                    : '2px dashed red',
-                }}
-              >
-                {children}
-              </div>
+            <Box className="FakeResizable">
+              <Box sx={studentBorderStyle}>{children}</Box>
             </Box>
           )}
-        </div>
+        </Box>
       </Draggable>
     );
   },
@@ -303,7 +346,14 @@ export const getComponentMapping = ({
       <FormGroup key={propKey} row={row} className={clsx(className, row ? 'Group-row' : 'Group-column')} {...props} />
     );
   },
-  TextField: ({ propKey, propIndex, _type, className, sx: { backgroundColor, ...sx }, ...props }: any) => {
+  TextField: ({
+    propKey,
+    propIndex,
+    _type,
+    className,
+    sx: { backgroundColor, pl, pr, pt, pb, ...sx },
+    ...props
+  }: any) => {
     return (
       <TextField
         key={propKey}
@@ -311,8 +361,11 @@ export const getComponentMapping = ({
         fullWidth
         className={clsx(className)}
         inputProps={{ sx: { width: '100%', height: '100% !important' } }}
-        InputProps={{ sx: { width: '100%', height: '100%', backgroundColor } }}
-        sx={sx}
+        InputProps={{ sx: { width: '100%', height: '100%', pl, pr, pt, pb, backgroundColor } }}
+        sx={{
+          ...sx,
+          pointerEvents: renderType === 'mini' ? 'none' : undefined,
+        }}
         {...props}
         onChange={(e: any) => {
           const idx = parseInt(
@@ -328,6 +381,67 @@ export const getComponentMapping = ({
       />
     );
   },
+  DoubleTextField: ({
+    propKey,
+    propIndex,
+    _type,
+    className,
+    sx: { backgroundColor, pl, pr, pt, pb, width, height, ...sx },
+    value,
+    ...props
+  }: any) => {
+    const ref = useRef<any>();
+    const [inputValues, setInputValues] = useState<string[]>(value);
+
+    useEffect(() => {
+      const idx = parseInt(
+        (
+          (Array.from(ref.current?.closest('.Draggable')?.classList) as string[])?.find?.((className) =>
+            className.includes('propIndex-')
+          ) || ''
+        ).replace('propIndex-', '')
+      );
+
+      setTextValue?.(idx, inputValues);
+    }, [inputValues]);
+
+    return (
+      <Stack
+        ref={ref}
+        direction="column"
+        spacing={0}
+        gap={pt + pb === 0 ? 0 : 1}
+        sx={{ width, height, pointerEvents: renderType === 'mini' ? 'none' : undefined }}
+      >
+        {[0, 1].map((item) => (
+          <TextField
+            key={`${propKey}-${item}`}
+            multiline
+            fullWidth
+            className={clsx(className)}
+            inputProps={{ sx: { width: '100%', height: '100% !important' } }}
+            InputProps={{ sx: { width: '100%', height: '100%', pl, pr, pt, pb, backgroundColor } }}
+            sx={{
+              width: '100%',
+              height: '50%',
+              ...sx,
+            }}
+            value={value[item] || ''}
+            {...props}
+            onChange={(e: any) => {
+              setInputValues((prevInputValues) => {
+                const nextInputValues = [...prevInputValues];
+
+                nextInputValues[item] = e.target.value;
+
+                return nextInputValues;
+              });
+            }}
+          />
+        ))}
+      </Stack>
+    );
+  },
   FormControlLabel: ({ propKey, propIndex, _type, control, ...props }: any) => (
     <FormControlLabel
       key={propKey}
@@ -339,11 +453,4 @@ export const getComponentMapping = ({
       control={<Control control={control} />}
     />
   ),
-  // Radio: ({ propKey, propIndex, _type, ...props }: any) => (
-  //   <Radio key={propKey} readOnly {...props} label={props.value} />
-  // ),
-  // Checkbox: ({ propKey, propIndex, _type, ...props }: any) => (
-  //   <Checkbox key={propKey} readOnly disabled className="test-Checkbox-2" {...props} label={props.value} />
-  // ),
-  // Box: ({ propKey, propIndex, _type, ...props }: any) => <Box key={propKey} {...props} />,
 });

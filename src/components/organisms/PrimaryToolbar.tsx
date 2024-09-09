@@ -17,13 +17,7 @@ interface Props {
 const incrementedNumbers = Array.from({ length: 11 }).map((_, i) => i);
 
 export default function PrimaryToolbar({ children, role, settings, patchSettings, isLoading }: Props) {
-  const {
-    value: components,
-    addToArray,
-    selectedSlideIndex,
-    setSelectedComponentIndex,
-    setScore,
-  } = useToolbarElemProps();
+  const { setScore } = useToolbarElemProps();
 
   return (
     <Box
