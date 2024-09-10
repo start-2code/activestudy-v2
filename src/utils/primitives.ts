@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { cloneDeep } from 'lodash';
 import get from 'lodash/get';
 import merge from 'lodash/merge';
 import set from 'lodash/set';
@@ -47,7 +48,10 @@ export const setWithAppend = (target: any, path: string | string[], index?: numb
     return nextValue.length - 1;
   }
 
-  const nextValue = [...oldValue.slice(0, index), value, ...oldValue.slice(index)];
+  // used to add new option to checkbox-group and radio-group
+  const finalValue = value ?? cloneDeep(oldValue[index]);
+
+  const nextValue = [...oldValue.slice(0, index), finalValue, ...oldValue.slice(index)];
   set(target, path, nextValue);
 
   return index;

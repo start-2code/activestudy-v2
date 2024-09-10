@@ -1,10 +1,24 @@
 import clone from 'lodash/clone';
 import get from 'lodash/get';
 import set from 'lodash/set';
-import { createContext, Dispatch, SetStateAction, useCallback, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  Dispatch,
+  SetStateAction,
+  useCallback,
+  useContext,
+  useMemo,
+  useState
+} from 'react';
 
 import { DraggableElement } from '../types';
-import { forEachComponent, setWithAppend, setWithMerge, setWithRemove, toNormalizedString } from '../utils/primitives';
+import {
+  forEachComponent,
+  setWithAppend,
+  setWithMerge,
+  setWithRemove,
+  toNormalizedString
+} from '../utils/primitives';
 
 interface ToolbarElemPropsContextType {
   value: DraggableElement[][];
@@ -84,8 +98,9 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
         return prevValue;
       }
 
-      setWithMerge(prevValue, path, value);
-      return clone(prevValue);
+      const nextValue = clone(prevValue);
+      setWithMerge(nextValue, path, value);
+      return nextValue;
     });
   }, []);
 
@@ -136,8 +151,9 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
   const removeFromArray = useCallback((path: string | any[], index: number) => {
     setValue((prevValue: any) => {
-      setWithRemove(prevValue, path, index);
-      return clone(prevValue);
+      const nextValue = clone(prevValue);
+      setWithRemove(nextValue, path, index);
+      return nextValue;
     });
   }, []);
 
