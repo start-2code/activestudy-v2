@@ -43,3 +43,21 @@ npm start
 ```
 
 Once ready, it will be accessible via http://localhost:3000/
+
+## AWS EC2 Instance Deployment
+
+- Login to your EC2 via ssh
+- Make sure you generated ssh-key inside your instance under `~/.ssh/`
+
+- Activate ssh-agent and add the key
+  ```
+  eval `ssh-agent -s`
+  ssh-add ~/.ssh/pockey
+  ```
+  Enter your key password, when prompted
+
+- When inside EC2 instance, clone the repo and run build script
+  ```
+  git clone git@github.com:start-2code/activestudy.git && cd activestudy/
+  ./build.sh
+  ```
