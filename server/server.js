@@ -13,7 +13,7 @@ const __dirname = dirname(__filename);
 dotenv.config();
 
 const app = express();
-const port = parseInt(process.env.PORT || '4000', 10);
+const port = parseInt(process.env.PORT || '80', 10);
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 
 const getRandomSalt = () => (Math.random() + 1).toString(36).substring(7);

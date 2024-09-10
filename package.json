@@ -7,8 +7,7 @@
     "start": "concurrently --kill-others -n server,client -c gray,cyan \"npm run server\" \"npm run client\"",
     "build": "react-scripts build",
     "client": "cross-env HOST=0.0.0.0 react-scripts start",
-    "server": "nodemon --watch \"server/**\" --ext \"js\" --exec \"cross-env NODE_OPTIONS='--max_old_space_size=1536' node server/server.js\"",
-    "start-prod": "npm run build && cross-env PORT=80 npm run server"
+    "server": "nodemon --watch \"server/**\" --ext \"js\" --exec \"cross-env NODE_OPTIONS='--max_old_space_size=1536' PORT=4000 node server/server.js\""
   },
   "dependencies": {
     "@emotion/react": "^11.11.0",
