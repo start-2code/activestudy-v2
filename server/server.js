@@ -21,7 +21,7 @@ const getRandomSalt = () => (Math.random() + 1).toString(36).substring(7);
 app.use(bodyParser.json());
 app.use(fileUpload());
 app.use(express.static('build'));
-app.use('/uploads', express.static('server/uploads'));
+app.use('/dir/uploads', express.static('server/uploads'));
 
 app.post('/api/convert-pdf', async (req, res) => {
   console.log(`POST /api/convert-pdf`);
@@ -96,7 +96,7 @@ app.get('/api/uploads', async (req, res) => {
       dir: path.join('uploads', dirName),
       files: fs
         .readdirSync(path.join(UPLOADS_DIR, dirName, 'images'))
-        .map((innerImage) => `/${path.join('uploads', dirName, 'images', innerImage)}`),
+        .map((innerImage) => `/dir/${path.join('uploads', dirName, 'images', innerImage)}`),
     };
   });
 
@@ -163,6 +163,11 @@ app.post('/api/components/:id', async (req, res) => {
 
   res.json({ success: true });
 });
+
+app.get(/.*/, (req, res) => {
+  console.log('>>>> __dirname: ', __dirname);
+  res.sendFile(path.resolve(__dirname, '..', 'build', 'index.html'));
+})
 
 app.listen(port, () => {
   console.log(`Server is running at http://localhost:${port}`);
