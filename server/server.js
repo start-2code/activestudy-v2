@@ -3,8 +3,7 @@ import dotenv from 'dotenv';
 import express from 'express';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
-import { dirname } from 'path';
-import path from 'path';
+import path, { dirname } from 'path';
 import { fromPath } from 'pdf2pic';
 import { fileURLToPath } from 'url';
 
@@ -14,7 +13,7 @@ const __dirname = dirname(__filename);
 dotenv.config();
 
 const app = express();
-const port = process.env.PORT || 4000;
+const port = parseInt(process.env.PORT || '4000', 10);
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 
 const getRandomSalt = () => (Math.random() + 1).toString(36).substring(7);
@@ -24,7 +23,7 @@ app.use(fileUpload());
 app.use(express.static('build'));
 app.use('/uploads', express.static('server/uploads'));
 
-app.post('/api/convert-pdf', async (req: any, res) => {
+app.post('/api/convert-pdf', async (req, res) => {
   console.log(`POST /api/convert-pdf`);
 
   const file = req?.files?.file;
@@ -48,7 +47,7 @@ app.post('/api/convert-pdf', async (req: any, res) => {
 
   console.log(`Move uploaded file to uploads dir`);
   await new Promise((resolve, reject) => {
-    file.mv(fileUploadPath, function (err: any) {
+    file.mv(fileUploadPath, function (err) {
       if (err) {
         reject(err);
         return;
@@ -165,6 +164,6 @@ app.post('/api/components/:id', async (req, res) => {
   res.json({ success: true });
 });
 
-app.listen(port, () => {
+app.listen(port, '0.0.0.0', () => {
   console.log(`Server is running at http://localhost:${port}`);
 });
