@@ -95,3 +95,13 @@ export function toNormalizedString(rawString: any = ''): string {
     .join(' ')
     .trim();
 }
+
+export function getElemIndex(el: any) {
+  return parseInt(
+    (
+      (Array.from(el?.closest('.Draggable')?.classList) as string[])?.find?.((className) =>
+        className.includes('propIndex-')
+      ) || ''
+    ).replace('propIndex-', '')
+  );
+}

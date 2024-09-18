@@ -1,14 +1,6 @@
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
-import {
-  Box,
-  DialogActions,
-  DialogContent,
-  Divider,
-  MenuItem,
-  Stack,
-  Typography
-} from '@mui/material';
+import { Box, DialogActions, DialogContent, Divider, MenuItem, Stack, Typography } from '@mui/material';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Grid from '@mui/material/Unstable_Grid2';
@@ -24,10 +16,7 @@ import usePageName from '../../hooks/usePageName';
 import useRole from '../../hooks/useRole';
 import useToolbarElemProps from '../../hooks/useToolbarElemProps';
 import { ResponseData, Settings, UploadsResponseData } from '../../types';
-import {
-  getComponentMapping,
-  reassignControlValues
-} from '../../utils/reactFromJSON.utils';
+import { getComponentMapping, reassignControlValues } from '../../utils/reactFromJSON.utils';
 import ActionButton from '../atoms/ActionButton';
 import AppTextField from '../atoms/AppTextField';
 import ErrorOrLoading from '../atoms/ErrorOrLoading';
@@ -238,11 +227,10 @@ export default function TemplatePage() {
 
         getComponents(siblingsPath)?.forEach((elem: any, i: number) => {
           const formControlLabelProps = getComponents([...siblingsPath, i, 'props']);
-          const currentChecked = !!formControlLabelProps?.checked;
 
-          correctAnswersObj[formControlLabelProps.value] = currentChecked;
+          correctAnswersObj[formControlLabelProps.value] = !!formControlLabelProps?.checked;
 
-          if (control.type === 'Radio' && i !== controlIndex && currentChecked && checked) {
+          if (control.type === 'Radio' && i !== controlIndex && checked) {
             patchComponents([...siblingsPath, i, 'props', 'checked'], false);
             correctAnswersObj[formControlLabelProps.value] = false;
           }

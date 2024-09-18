@@ -11,14 +11,8 @@ import Draggable from 'react-draggable';
 import { v4 as uuidv4 } from 'uuid';
 
 import useRole from '../hooks/useRole';
-import {
-  ControlObject,
-  ControlType,
-  DraggableElement,
-  FormControlLabelElement,
-  Settings
-} from '../types';
-import { toNormalizedString } from './primitives';
+import { ControlObject, ControlType, DraggableElement, FormControlLabelElement, Settings } from '../types';
+import { getElemIndex, toNormalizedString } from './primitives';
 
 const alphanumericEncoder: AlphanumericEncoder = new AlphanumericEncoder();
 
@@ -109,12 +103,12 @@ export const draggableDoubleTextAreaTemplate = ({ x = 0.1, y = 0.1, defaultScore
   },
 });
 
-const Control = ({ control, ...props }: { control: ControlObject }) => {
+const Control = ({ control, disabled, ...props }: { control: ControlObject; disabled?: boolean }) => {
   switch (control.type) {
     case 'Radio':
-      return <Radio {...props} />;
+      return <Radio disabled={disabled} {...props} />;
     case 'Checkbox':
-      return <Checkbox {...props} />;
+      return <Checkbox disabled={disabled} {...props} />;
     default:
       return <div {...props} />;
   }
@@ -360,29 +354,34 @@ export const getComponentMapping = ({
     sx: { backgroundColor, pl, pr, pt, pb, ...sx },
     ...props
   }: any) => {
+    const inputProps = useMemo(() => {
+      return { sx: { width: '100%', height: '100% !important' } };
+    }, []);
+
+    const InputProps = useMemo(() => {
+      return { sx: { width: '100%', height: '100%', pl, pr, pt, pb, backgroundColor } };
+    }, [backgroundColor, pb, pl, pr, pt]);
+
+    const finalSx = useMemo(() => {
+      return {
+        ...sx,
+        pointerEvents: renderType === 'mini' ? 'none' : undefined,
+      };
+    }, [sx]);
+
     return (
       <TextField
         key={propKey}
         multiline
         fullWidth
+        disabled={renderType === 'mini'}
         className={clsx(className)}
-        inputProps={{ sx: { width: '100%', height: '100% !important' } }}
-        InputProps={{ sx: { width: '100%', height: '100%', pl, pr, pt, pb, backgroundColor } }}
-        sx={{
-          ...sx,
-          pointerEvents: renderType === 'mini' ? 'none' : undefined,
-        }}
+        inputProps={inputProps}
+        InputProps={InputProps}
+        sx={finalSx}
         {...props}
         onChange={(e: any) => {
-          const idx = parseInt(
-            (
-              (Array.from(e.target?.closest('.Draggable')?.classList) as string[])?.find?.((className) =>
-                className.includes('propIndex-')
-              ) || ''
-            ).replace('propIndex-', '')
-          );
-
-          setTextValue?.(idx, e.target.value);
+          setTextValue?.(getElemIndex(e.target), e.target.value);
         }}
       />
     );
@@ -406,35 +405,36 @@ export const getComponentMapping = ({
     }, [value]);
 
     useEffect(() => {
-      const idx = parseInt(
-        (
-          (Array.from(ref.current?.closest('.Draggable')?.classList) as string[])?.find?.((className) =>
-            className.includes('propIndex-')
-          ) || ''
-        ).replace('propIndex-', '')
-      );
+      const idx = getElemIndex(ref.current);
 
       if (JSON.stringify(value) !== JSON.stringify(inputValues)) {
         setTextValue?.(idx, inputValues);
       }
     }, [inputValues]);
 
+    const inputProps = useMemo(() => {
+      return { sx: { width: '100%', height: '100% !important' } };
+    }, []);
+
+    const InputProps = useMemo(() => {
+      return { sx: { width: '100%', height: '100%', pl, pr, pt, pb, backgroundColor } };
+    }, [backgroundColor, pb, pl, pr, pt]);
+
+    const stackSx = useMemo(() => {
+      return { width, height, pointerEvents: (renderType === 'mini' ? 'none' : undefined) as any };
+    }, [height, width]);
+
     return (
-      <Stack
-        ref={ref}
-        direction="column"
-        spacing={0}
-        gap={pt + pb === 0 ? 0 : 1}
-        sx={{ width, height, pointerEvents: renderType === 'mini' ? 'none' : undefined }}
-      >
+      <Stack ref={ref} direction="column" spacing={0} gap={pt + pb === 0 ? 0 : 1} sx={stackSx}>
         {[0, 1].map((item) => (
           <TextField
             key={`${propKey}-${item}`}
             multiline
             fullWidth
+            disabled={renderType === 'mini'}
             className={clsx(className)}
-            inputProps={{ sx: { width: '100%', height: '100% !important' } }}
-            InputProps={{ sx: { width: '100%', height: '100%', pl, pr, pt, pb, backgroundColor } }}
+            inputProps={inputProps}
+            InputProps={InputProps}
             sx={{
               width: '100%',
               height: '50%',
@@ -460,11 +460,9 @@ export const getComponentMapping = ({
     <FormControlLabel
       key={propKey}
       {...props}
-      // checked={true}
-      onChange={(e: any) => {
-        markChecked && markChecked(control, propIndex, !!e?.target?.checked);
-      }}
-      control={<Control control={control} />}
+      onFocus={(e) => setSelectedComponentIndex?.(getElemIndex(e.target))}
+      onChange={(e: any) => markChecked?.(control, propIndex, !!e?.target?.checked)}
+      control={<Control control={control} disabled={renderType === 'mini'} />}
     />
   ),
 });
