@@ -11,7 +11,13 @@ import Draggable from 'react-draggable';
 import { v4 as uuidv4 } from 'uuid';
 
 import useRole from '../hooks/useRole';
-import { ControlObject, ControlType, DraggableElement, FormControlLabelElement, Settings } from '../types';
+import {
+  ControlObject,
+  ControlType,
+  DraggableElement,
+  FormControlLabelElement,
+  Settings
+} from '../types';
 import { toNormalizedString } from './primitives';
 
 const alphanumericEncoder: AlphanumericEncoder = new AlphanumericEncoder();
@@ -394,6 +400,12 @@ export const getComponentMapping = ({
     const [inputValues, setInputValues] = useState<string[]>(value);
 
     useEffect(() => {
+      if (JSON.stringify(value) !== JSON.stringify(inputValues)) {
+        setInputValues(value);
+      }
+    }, [value]);
+
+    useEffect(() => {
       const idx = parseInt(
         (
           (Array.from(ref.current?.closest('.Draggable')?.classList) as string[])?.find?.((className) =>
@@ -402,7 +414,9 @@ export const getComponentMapping = ({
         ).replace('propIndex-', '')
       );
 
-      setTextValue?.(idx, inputValues);
+      if (JSON.stringify(value) !== JSON.stringify(inputValues)) {
+        setTextValue?.(idx, inputValues);
+      }
     }, [inputValues]);
 
     return (
@@ -426,7 +440,7 @@ export const getComponentMapping = ({
               height: '50%',
               ...sx,
             }}
-            value={value[item] || ''}
+            value={inputValues[item] || ''}
             {...props}
             onChange={(e: any) => {
               setInputValues((prevInputValues) => {

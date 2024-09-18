@@ -1,4 +1,4 @@
-import clone from 'lodash/clone';
+import { cloneDeep } from 'lodash';
 import get from 'lodash/get';
 import set from 'lodash/set';
 import {
@@ -98,7 +98,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
         return prevValue;
       }
 
-      const nextValue = clone(prevValue);
+      const nextValue = cloneDeep(prevValue);
       setWithMerge(nextValue, path, value);
       return nextValue;
     });
@@ -106,26 +106,28 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
   const uncheckAll = useCallback(() => {
     setValue((prevValue: any) => {
+      const nextValue = cloneDeep(prevValue);
+
       forEachComponent(prevValue, (component, selectedSlideIndex, selectedComponentIndex) => {
         const draggableElementProps = [selectedSlideIndex, selectedComponentIndex, 'props'];
         const subElementTypePath = [...draggableElementProps, 'children', 'type'];
-        const subElementType = get(prevValue, subElementTypePath);
+        const subElementType = get(nextValue, subElementTypePath);
         const subElementPropsPath = [...draggableElementProps, 'children', 'props'];
         const siblingsPath = [...subElementPropsPath, 'children'];
 
-        const siblingsList = get(prevValue, siblingsPath);
+        const siblingsList = get(nextValue, siblingsPath);
 
         if (!siblingsList) {
-          set(prevValue, [...subElementPropsPath, 'value'], subElementType === 'DoubleTextField' ? ['', ''] : '');
+          set(nextValue, [...subElementPropsPath, 'value'], subElementType === 'DoubleTextField' ? ['', ''] : '');
           return;
         }
 
         siblingsList?.forEach((elem: any, i: number) => {
-          set(prevValue, [...siblingsPath, i, 'props', 'checked'], false);
+          set(nextValue, [...siblingsPath, i, 'props', 'checked'], false);
         });
       });
 
-      return clone(prevValue);
+      return nextValue;
     });
   }, []);
 
@@ -135,13 +137,13 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
         set(prevValue, [selectedSlideIndex, selectedComponentIndex, 'props', 'score'], score);
       });
 
-      return clone(prevValue);
+      return cloneDeep(prevValue);
     });
   }, []);
 
   const addToArray = useCallback((path: string | any[], index?: number, value?: any) => {
     setValue((prevValue: any) => {
-      const nextValue = clone(prevValue);
+      const nextValue = cloneDeep(prevValue);
 
       setWithAppend(nextValue, path, index, value);
 
@@ -151,7 +153,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
   const removeFromArray = useCallback((path: string | any[], index: number) => {
     setValue((prevValue: any) => {
-      const nextValue = clone(prevValue);
+      const nextValue = cloneDeep(prevValue);
       setWithRemove(nextValue, path, index);
       return nextValue;
     });
