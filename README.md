@@ -65,8 +65,9 @@ Once ready, it will be accessible via http://localhost:3000/
 ## AWS EC2 Instance Refresh
 
 - Login to your EC2 via ssh
-- When inside EC2 instance, go to repo directory and run refresh script
+- When inside EC2 instance, go to repo directory, pull changes and run refresh script
   ```
   cd activestudy/
+  git pull
   sudo ./refresh.sh
   ```
