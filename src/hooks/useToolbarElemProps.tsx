@@ -5,12 +5,20 @@ import { createContext, Dispatch, SetStateAction, useCallback, useContext, useMe
 import { useHotkeys } from 'react-hotkeys-hook';
 
 import { DraggableElement } from '../types';
-import { forEachComponent, setWithAppend, setWithMerge, setWithRemove, toNormalizedString } from '../utils/primitives';
+import {
+  forEachComponent,
+  isEqualStringify,
+  setWithAppend,
+  setWithMerge,
+  setWithRemove,
+  toNormalizedString,
+} from '../utils/primitives';
 
 interface ToolbarElemPropsContextType {
   value: DraggableElement[][];
   setValue: Dispatch<SetStateAction<DraggableElement[][]>>;
   getValue: (path: string | any[]) => any;
+  getValueAsync: (path: string | any[]) => Promise<any>;
   patchValue: (path: string | any[], value: any) => void;
   addToArray: (path: string | any[], index?: number, value?: any) => void;
   removeFromArray: (path: string | any[], index: number) => void;
@@ -48,6 +56,7 @@ const ToolbarElemPropsContext = createContext<ToolbarElemPropsContextType>({
   value: [] as any[],
   setValue: () => {},
   getValue: () => {},
+  getValueAsync: async () => {},
   patchValue: () => {},
   addToArray: () => {},
   removeFromArray: () => {},
@@ -71,7 +80,34 @@ const ToolbarElemPropsContext = createContext<ToolbarElemPropsContextType>({
 const defaultValue: DraggableElement[][] = [[]];
 
 export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
-  const [value, setValue] = useState<DraggableElement[][]>(defaultValue);
+  const [value, _setValue] = useState<DraggableElement[][]>(defaultValue);
+
+  const setValue = useCallback((valueOrCb: SetStateAction<DraggableElement[][]>) => {
+    _setValue((prevValue) => {
+      const nextValue = typeof valueOrCb === 'function' ? valueOrCb(prevValue) : valueOrCb;
+
+      const nextValueReIndexed = cloneDeep(nextValue);
+
+      let tabIndexCounter = 1;
+
+      for (let pageIdx = 0; pageIdx < nextValueReIndexed.length; pageIdx++) {
+        const page = nextValueReIndexed[pageIdx];
+
+        for (let elemIdx = 0; elemIdx < page.length; elemIdx++) {
+          const elem = page[elemIdx];
+
+          elem.props.tabIndex = tabIndexCounter;
+          tabIndexCounter++;
+        }
+      }
+
+      if (!isEqualStringify(nextValueReIndexed, nextValue)) {
+        return nextValueReIndexed;
+      }
+
+      return nextValue;
+    });
+  }, []);
 
   const [selectedSlideIndex, setSelectedSlideIndex] = useState<number>(0);
   const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
@@ -85,9 +121,18 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     [value]
   );
 
+  const getValueAsync = useCallback((path: string | any[]): any => {
+    return new Promise((resolve) => {
+      _setValue((prevValue) => {
+        resolve(get(prevValue, path));
+        return prevValue;
+      });
+    });
+  }, []);
+
   const patchValue = useCallback((path: string | any[], value: any) => {
     setValue((prevValue: any) => {
-      if (JSON.stringify(get(prevValue, path)) === JSON.stringify(value)) {
+      if (isEqualStringify(get(prevValue, path), value)) {
         // do nothing if value already matches
         return prevValue;
       }
@@ -149,7 +194,9 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
   const removeFromArray = useCallback((path: string | any[], index: number) => {
     setValue((prevValue: any) => {
       const nextValue = cloneDeep(prevValue);
+
       setWithRemove(nextValue, path, index);
+
       return nextValue;
     });
   }, []);
@@ -275,6 +322,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
       value,
       setValue,
       getValue,
+      getValueAsync,
       patchValue,
       addToArray,
       removeFromArray,
@@ -298,6 +346,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     value,
     setValue,
     getValue,
+    getValueAsync,
     patchValue,
     addToArray,
     removeFromArray,

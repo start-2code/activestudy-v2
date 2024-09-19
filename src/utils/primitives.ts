@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import stringify from 'fast-json-stable-stringify';
 import { cloneDeep } from 'lodash';
 import get from 'lodash/get';
 import merge from 'lodash/merge';
@@ -104,4 +105,12 @@ export function getElemIndex(el: any) {
       ) || ''
     ).replace('propIndex-', '')
   );
+}
+
+export function isEqualStringify(objA: any, objB: any) {
+  if (objA === objB) {
+    return true;
+  }
+
+  return stringify(objA) === stringify(objB);
 }

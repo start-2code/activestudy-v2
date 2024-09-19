@@ -9,6 +9,7 @@ import { MuiColorInput } from 'mui-color-input';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFromJSON from 'react-from-json';
 import { useParams } from 'react-router-dom';
+import { useDebouncedCallback } from 'use-debounce';
 
 import useEndpoint from '../../hooks/useEndpoint';
 import useObjectState from '../../hooks/useObjectState';
@@ -62,6 +63,7 @@ export default function TemplatePage() {
     value: components,
     setValue: setComponents,
     getValue: getComponents,
+    getValueAsync,
     patchValue: patchComponents,
     addToArray,
     removeFromArray,
@@ -214,7 +216,7 @@ export default function TemplatePage() {
       },
       setDims,
       setZoom,
-      markChecked: (control, controlIndex, checked) => {
+      markChecked: async (control, controlIndex, checked) => {
         if (selectedComponentIndex === -1) {
           return;
         }
@@ -225,21 +227,25 @@ export default function TemplatePage() {
         const groupElementProps = [...draggableElementProps, 'children', 'props'];
         const siblingsPath = [...groupElementProps, 'children'];
 
-        getComponents(siblingsPath)?.forEach((elem: any, i: number) => {
-          const formControlLabelProps = getComponents([...siblingsPath, i, 'props']);
+        await Promise.all(
+          (
+            await getValueAsync(siblingsPath)
+          )?.map(async (elem: any, i: number) => {
+            const formControlLabelProps = await getValueAsync([...siblingsPath, i, 'props']);
 
-          correctAnswersObj[formControlLabelProps.value] = !!formControlLabelProps?.checked;
+            correctAnswersObj[formControlLabelProps.value] = !!formControlLabelProps?.checked;
 
-          if (control.type === 'Radio' && i !== controlIndex && checked) {
-            patchComponents([...siblingsPath, i, 'props', 'checked'], false);
-            correctAnswersObj[formControlLabelProps.value] = false;
-          }
+            if (control.type === 'Radio' && i !== controlIndex && checked) {
+              patchComponents([...siblingsPath, i, 'props', 'checked'], false);
+              correctAnswersObj[formControlLabelProps.value] = false;
+            }
 
-          if (i === controlIndex) {
-            patchComponents([...siblingsPath, i, 'props', 'checked'], checked);
-            correctAnswersObj[formControlLabelProps.value] = checked;
-          }
-        });
+            if (i === controlIndex) {
+              patchComponents([...siblingsPath, i, 'props', 'checked'], checked);
+              correctAnswersObj[formControlLabelProps.value] = checked;
+            }
+          })
+        );
 
         if (role === 'teacher') {
           const correctAnswers = Object.keys(correctAnswersObj).filter((key) => correctAnswersObj[key]);
@@ -253,6 +259,14 @@ export default function TemplatePage() {
       },
     });
   }, [role, settings, showStudentsScore, patchComponents, selectedSlideIndex, selectedComponentIndex]);
+
+  const reassignControlValuesDebounced = useDebouncedCallback((controlsListPath: (string | number)[]) => {
+    reassignControlValues({
+      getValue: getComponents,
+      patchValue: patchComponents,
+      parentPath: controlsListPath,
+    });
+  }, 10);
 
   return (
     <Grid container spacing={2}>
@@ -619,12 +633,7 @@ export default function TemplatePage() {
                               color="error"
                               onClick={() => {
                                 removeFromArray(controlsListPath, i);
-
-                                reassignControlValues({
-                                  getValue: getComponents,
-                                  patchValue: patchComponents,
-                                  parentPath: controlsListPath,
-                                });
+                                reassignControlValuesDebounced(controlsListPath);
                               }}
                             >
                               <RemoveIcon fontSize="small" />
@@ -636,12 +645,7 @@ export default function TemplatePage() {
                             color="success"
                             onClick={() => {
                               addToArray(controlsListPath, i);
-
-                              reassignControlValues({
-                                getValue: getComponents,
-                                patchValue: patchComponents,
-                                parentPath: controlsListPath,
-                              });
+                              reassignControlValuesDebounced(controlsListPath);
                             }}
                           >
                             <AddIcon fontSize="small" />

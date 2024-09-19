@@ -12,7 +12,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import useRole from '../hooks/useRole';
 import { ControlObject, ControlType, DraggableElement, FormControlLabelElement, Settings } from '../types';
-import { getElemIndex, toNormalizedString } from './primitives';
+import { getElemIndex, isEqualStringify, toNormalizedString } from './primitives';
 
 const alphanumericEncoder: AlphanumericEncoder = new AlphanumericEncoder();
 
@@ -130,6 +130,7 @@ export const reassignControlValues = ({
     patchValue([...parentPath, j, 'props'], {
       ...(prevLabel && prevLabel !== value ? { label: value } : {}),
       value: value,
+      checked: false,
     });
   });
 };
@@ -400,7 +401,7 @@ export const getComponentMapping = ({
     const [inputValues, setInputValues] = useState<string[]>(value);
 
     useEffect(() => {
-      if (JSON.stringify(value) !== JSON.stringify(inputValues)) {
+      if (!isEqualStringify(value, inputValues)) {
         setInputValues(value);
       }
     }, [value]);
@@ -408,7 +409,7 @@ export const getComponentMapping = ({
     useEffect(() => {
       const idx = getElemIndex(ref.current);
 
-      if (JSON.stringify(value) !== JSON.stringify(inputValues)) {
+      if (!isEqualStringify(value, inputValues)) {
         setTextValue?.(idx, inputValues);
       }
     }, [inputValues]);

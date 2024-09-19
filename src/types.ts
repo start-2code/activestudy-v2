@@ -81,6 +81,7 @@ export interface DoubleTextFieldSubType {
 export interface DraggableElement {
   type: 'Draggable';
   props: {
+    tabIndex?: number;
     score: number;
     correctAnswers: string[];
     position: { x: number; y: number };
