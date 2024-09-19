@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Route, Routes } from 'react-router-dom';
 
 import AppFrame from './components/molecules/AppFrame';
@@ -8,6 +8,18 @@ import routes from './routes';
 const defaultPage = <ErrorPage />;
 
 function App() {
+  useEffect(() => {
+    function handleKeyDown(e: any) {
+      if ((e.ctrlKey && e.keyCode === 68) || (e.metaKey && e.keyCode === 68)) {
+        // ctrl+D for Windows, Cmd+D for Mac
+        // Disable this shortcut, since it's used to delete element (search "mod+D" in the code)
+        e.preventDefault();
+      }
+    }
+
+    window?.document?.querySelector?.('html')?.addEventListener('keydown', handleKeyDown);
+  }, []);
+
   return (
     <AppFrame>
       <Routes>

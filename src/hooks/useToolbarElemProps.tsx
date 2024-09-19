@@ -2,6 +2,7 @@ import { cloneDeep } from 'lodash';
 import get from 'lodash/get';
 import set from 'lodash/set';
 import { createContext, Dispatch, SetStateAction, useCallback, useContext, useMemo, useState } from 'react';
+import { useHotkeys } from 'react-hotkeys-hook';
 
 import { DraggableElement } from '../types';
 import { forEachComponent, setWithAppend, setWithMerge, setWithRemove, toNormalizedString } from '../utils/primitives';
@@ -38,6 +39,9 @@ interface ToolbarElemPropsContextType {
   setResizedComponentIndex: Dispatch<SetStateAction<number>>;
   totalScore: number;
   currentScore: number;
+  copySelected: () => void;
+  paste: () => void;
+  removeSelected: () => void;
 }
 
 const ToolbarElemPropsContext = createContext<ToolbarElemPropsContextType>({
@@ -59,6 +63,9 @@ const ToolbarElemPropsContext = createContext<ToolbarElemPropsContextType>({
   setResizedComponentIndex: () => {},
   totalScore: 0,
   currentScore: 0,
+  copySelected: () => {},
+  paste: () => {},
+  removeSelected: () => {},
 });
 
 const defaultValue: DraggableElement[][] = [[]];
@@ -69,6 +76,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
   const [selectedSlideIndex, setSelectedSlideIndex] = useState<number>(0);
   const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
   const [resizedComponentIndex, setResizedComponentIndex] = useState<number>(-1);
+  const [copiedComponent, setCopiedComponent] = useState<DraggableElement | null>(null);
 
   const getValue = useCallback(
     (path: string | any[]): any => {
@@ -225,6 +233,43 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     return _currentScore;
   }, [getValue, value]);
 
+  const copySelected = useCallback(() => {
+    if (selectedComponentIndex > -1 && selectedComponentIndex > -1) {
+      const component = get(value, [selectedSlideIndex, selectedComponentIndex]);
+
+      const nextCopiedComponent = cloneDeep(component);
+
+      setCopiedComponent(nextCopiedComponent);
+    }
+  }, [selectedComponentIndex, selectedSlideIndex, value]);
+  // bind OS relative cmd/ctrl + C shortcut
+  useHotkeys('mod+C', copySelected);
+
+  const paste = useCallback(() => {
+    if (!copiedComponent) {
+      return;
+    }
+
+    const shiftedComponent = cloneDeep(copiedComponent);
+
+    shiftedComponent.props.position = {
+      x: shiftedComponent.props.position.x + 0.05,
+      y: shiftedComponent.props.position.y + 0.02,
+    };
+
+    addToArray([selectedSlideIndex], undefined, shiftedComponent);
+
+    setCopiedComponent(cloneDeep(shiftedComponent));
+  }, [addToArray, copiedComponent, selectedSlideIndex]);
+  // bind OS relative cmd/ctrl + V shortcut
+  useHotkeys('mod+V', paste);
+
+  const removeSelected = useCallback(() => {
+    removeFromArray([selectedSlideIndex], selectedComponentIndex);
+  }, [removeFromArray, selectedComponentIndex, selectedSlideIndex]);
+  // bind OS relative cmd/ctrl + D shortcut
+  useHotkeys('mod+D', removeSelected);
+
   const returnValue = useMemo(() => {
     return {
       value,
@@ -245,6 +290,9 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
       setResizedComponentIndex,
       totalScore,
       currentScore,
+      copySelected,
+      paste,
+      removeSelected,
     };
   }, [
     value,
@@ -265,6 +313,9 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     setResizedComponentIndex,
     totalScore,
     currentScore,
+    copySelected,
+    paste,
+    removeSelected,
   ]);
 
   return <ToolbarElemPropsContext.Provider value={returnValue}>{children}</ToolbarElemPropsContext.Provider>;

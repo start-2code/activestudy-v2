@@ -37,7 +37,7 @@ export default function SecondaryToolbar({ children, role, settings, patchSettin
       gap={1}
       justifyContent="start"
       alignItems="center"
-      sx={{ mx: -1, px: 1, py: 0.5, backgroundColor: '#f7f7f7', flex: '1 1 auto' }}
+      sx={{ mx: -1, px: 1, py: 0.5, backgroundColor: '#f7f7f7', flex: '1 1 auto', gap: 1 }}
     >
       <>
         <MenuButton

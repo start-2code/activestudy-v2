@@ -380,6 +380,7 @@ export const getComponentMapping = ({
         InputProps={InputProps}
         sx={finalSx}
         {...props}
+        onFocus={(e) => setSelectedComponentIndex?.(getElemIndex(e.target))}
         onChange={(e: any) => {
           setTextValue?.(getElemIndex(e.target), e.target.value);
         }}
@@ -442,6 +443,7 @@ export const getComponentMapping = ({
             }}
             value={inputValues[item] || ''}
             {...props}
+            onFocus={(e) => setSelectedComponentIndex?.(getElemIndex(e.target))}
             onChange={(e: any) => {
               setInputValues((prevInputValues) => {
                 const nextInputValues = [...prevInputValues];
