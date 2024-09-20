@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo } from 'react';
 import useLocalStorageState from 'use-local-storage-state';
 
 import { Role } from '../types';
+import useConfig from './useConfig';
 
 interface RoleContextType {
   role: Role;
@@ -13,16 +14,18 @@ const RoleContext = createContext<RoleContextType>({
 });
 
 export const RoleProvider = ({ children }: { children: any }) => {
+  const config = useConfig();
+
   const [role, setRole] = useLocalStorageState<Role>('role', {
     defaultValue: 'teacher',
   });
 
   const value = useMemo(() => {
     return {
-      role,
+      role: config && !config?.disable_teacher ? role : 'student',
       setRole,
     };
-  }, [role, setRole]);
+  }, [config, role, setRole]);
 
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 };

@@ -8,6 +8,7 @@ import Grid from '@mui/material/Unstable_Grid2';
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 
+import useConfig from '../../hooks/useConfig';
 import usePageName from '../../hooks/usePageName';
 import useRole from '../../hooks/useRole';
 import { Role } from '../../types';
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export default function AppFrame({ children }: Props) {
+  const config = useConfig();
   const { role, setRole } = useRole();
   const { pagePrefix, pageName } = usePageName();
 
@@ -40,8 +42,9 @@ export default function AppFrame({ children }: Props) {
                   <EditableActivityName />
                 </h4>
               </Grid>
+
               <Grid xs={6} display="flex" justifyContent="end" gap={2} alignItems="center">
-                {role ? (
+                {config && !config?.disable_teacher && role ? (
                   <FormControl size="small">
                     <InputLabel>User Role</InputLabel>
                     <Select

@@ -2,6 +2,10 @@ import { SxProps } from '@mui/system/styleFunctionSx';
 
 export type Role = 'teacher' | 'student';
 
+export interface Config {
+  disable_teacher?: boolean;
+}
+
 export interface ResponseData {
   success: boolean;
   data?: any;

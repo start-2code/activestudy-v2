@@ -6,6 +6,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 
 import App from './App';
+import { ConfigProvider } from './hooks/useConfig';
 import { PageNameProvider } from './hooks/usePageName';
 import { RoleProvider } from './hooks/useRole';
 import { ToolbarElemPropsProvider } from './hooks/useToolbarElemProps';
@@ -17,16 +18,18 @@ const theme = createTheme();
 root.render(
   <React.StrictMode>
     <BrowserRouter>
-      <RoleProvider>
-        <PageNameProvider>
-          <ToolbarElemPropsProvider>
-            <ThemeProvider theme={theme}>
-              <CssBaseline enableColorScheme />
-              <App />
-            </ThemeProvider>
-          </ToolbarElemPropsProvider>
-        </PageNameProvider>
-      </RoleProvider>
+      <ConfigProvider>
+        <RoleProvider>
+          <PageNameProvider>
+            <ToolbarElemPropsProvider>
+              <ThemeProvider theme={theme}>
+                <CssBaseline enableColorScheme />
+                <App />
+              </ThemeProvider>
+            </ToolbarElemPropsProvider>
+          </PageNameProvider>
+        </RoleProvider>
+      </ConfigProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

@@ -14,7 +14,22 @@ dotenv.config();
 
 const app = express();
 const port = parseInt(process.env.PORT || '4000', 10);
+const CONFIG_PATH = path.join(__dirname, 'config.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
+
+const setDefaultConfig = () => {
+  const DEFAULT_CONFIG = {
+    disable_teacher: false,
+  };
+
+  if (fs.existsSync(CONFIG_PATH)) {
+    return;
+  }
+
+  fs.writeFileSync(CONFIG_PATH, JSON.stringify(DEFAULT_CONFIG, null, 2), 'utf8');
+};
+
+const getConfig = () => JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
 
 const getRandomSalt = () => (Math.random() + 1).toString(36).substring(7);
 
@@ -23,8 +38,21 @@ app.use(fileUpload());
 app.use(express.static('build'));
 app.use('/dir/uploads', express.static('server/uploads'));
 
+app.post('/api/config', async (req, res) => {
+  console.log(`GET /api/config`);
+
+  res.json(getConfig());
+});
+
 app.post('/api/convert-pdf', async (req, res) => {
   console.log(`POST /api/convert-pdf`);
+
+  const config = getConfig();
+
+  if (config?.disable_teacher) {
+    res.status(401).json({ success: false, error: 'This action is disabled' });
+    return;
+  }
 
   const file = req?.files?.file;
 
@@ -166,8 +194,9 @@ app.post('/api/components/:id', async (req, res) => {
 
 app.get(/.*/, (req, res) => {
   res.sendFile(path.resolve(__dirname, '..', 'build', 'index.html'));
-})
+});
 
 app.listen(port, () => {
+  setDefaultConfig();
   console.log(`Server is running at http://localhost:${port}`);
 });
