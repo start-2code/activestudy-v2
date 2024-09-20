@@ -13,6 +13,7 @@ import {
   setWithRemove,
   toNormalizedString,
 } from '../utils/primitives';
+import useRole from './useRole';
 
 interface ToolbarElemPropsContextType {
   value: DraggableElement[][];
@@ -80,6 +81,7 @@ const ToolbarElemPropsContext = createContext<ToolbarElemPropsContextType>({
 const defaultValue: DraggableElement[][] = [[]];
 
 export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
+  const { role } = useRole();
   const [value, _setValue] = useState<DraggableElement[][]>(defaultValue);
 
   const setValue = useCallback((valueOrCb: SetStateAction<DraggableElement[][]>) => {
@@ -295,7 +297,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     }
   }, [selectedComponentIndex, selectedSlideIndex, value]);
   // bind OS relative cmd/ctrl + C shortcut
-  useHotkeys('mod+C', copySelected);
+  useHotkeys('mod+C', copySelected, { enableOnFormTags: true });
 
   const paste = useCallback(() => {
     if (!copiedComponent) {
@@ -317,10 +319,12 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
   useHotkeys('mod+V', paste);
 
   const removeSelected = useCallback(() => {
-    removeFromArray([selectedSlideIndex], selectedComponentIndex);
-  }, [removeFromArray, selectedComponentIndex, selectedSlideIndex]);
+    if (role === 'teacher') {
+      removeFromArray([selectedSlideIndex], selectedComponentIndex);
+    }
+  }, [removeFromArray, role, selectedComponentIndex, selectedSlideIndex]);
   // bind OS relative cmd/ctrl + D shortcut
-  useHotkeys('mod+D', removeSelected);
+  useHotkeys('mod+D', removeSelected, { enableOnFormTags: true });
 
   const toPrevPage = useCallback(async () => {
     const allSlides = await getValueAsync([]);
@@ -328,7 +332,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
     setSelectedSlideIndex(nextSelectedSlideIndex);
   }, [getValueAsync, selectedSlideIndex]);
-  useHotkeys('Alt+Z', toPrevPage);
+  useHotkeys('Alt+Z', toPrevPage, { enableOnFormTags: true });
 
   const toNextPage = useCallback(async () => {
     const allSlides = await getValueAsync([]);
@@ -336,7 +340,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
     setSelectedSlideIndex(nextSelectedSlideIndex);
   }, [getValueAsync, selectedSlideIndex]);
-  useHotkeys('Alt+X', toNextPage);
+  useHotkeys('Alt+X', toNextPage, { enableOnFormTags: true });
 
   const returnValue = useMemo(() => {
     return {
