@@ -59,7 +59,7 @@ Once ready, it will be accessible via http://localhost:3000/
 - When inside EC2 instance, clone the repo and run build script
   ```
   git clone git@github.com:start-2code/activestudy.git && cd activestudy/
-  sudo ./build.sh
+  ./build.sh
   ```
 
 ## AWS EC2 Instance Refresh
@@ -69,5 +69,5 @@ Once ready, it will be accessible via http://localhost:3000/
   ```
   cd activestudy/
   git pull
-  sudo ./refresh.sh
+  ./refresh.sh
   ```
