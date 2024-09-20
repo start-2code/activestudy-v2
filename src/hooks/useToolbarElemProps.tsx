@@ -124,7 +124,12 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
   const getValueAsync = useCallback((path: string | any[]): any => {
     return new Promise((resolve) => {
       _setValue((prevValue) => {
-        resolve(get(prevValue, path));
+        if (path?.length === 0) {
+          resolve(prevValue);
+        } else {
+          resolve(get(prevValue, path));
+        }
+
         return prevValue;
       });
     });
@@ -316,6 +321,22 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
   }, [removeFromArray, selectedComponentIndex, selectedSlideIndex]);
   // bind OS relative cmd/ctrl + D shortcut
   useHotkeys('mod+D', removeSelected);
+
+  const toPrevPage = useCallback(async () => {
+    const allSlides = await getValueAsync([]);
+    const nextSelectedSlideIndex = selectedSlideIndex - 1 === -1 ? allSlides.length - 1 : selectedSlideIndex - 1;
+
+    setSelectedSlideIndex(nextSelectedSlideIndex);
+  }, [getValueAsync, selectedSlideIndex]);
+  useHotkeys('Alt+Z', toPrevPage);
+
+  const toNextPage = useCallback(async () => {
+    const allSlides = await getValueAsync([]);
+    const nextSelectedSlideIndex = selectedSlideIndex + 1 > allSlides.length - 1 ? 0 : selectedSlideIndex + 1;
+
+    setSelectedSlideIndex(nextSelectedSlideIndex);
+  }, [getValueAsync, selectedSlideIndex]);
+  useHotkeys('Alt+X', toNextPage);
 
   const returnValue = useMemo(() => {
     return {

@@ -4,6 +4,7 @@ import { cloneDeep } from 'lodash';
 import get from 'lodash/get';
 import merge from 'lodash/merge';
 import set from 'lodash/set';
+import React from 'react';
 
 import { DraggableElement } from '../types';
 
@@ -97,20 +98,20 @@ export function toNormalizedString(rawString: any = ''): string {
     .trim();
 }
 
-export function getElemIndex(el: any) {
-  return parseInt(
-    (
-      (Array.from(el?.closest('.Draggable')?.classList) as string[])?.find?.((className) =>
-        className.includes('propIndex-')
-      ) || ''
-    ).replace('propIndex-', '')
-  );
-}
-
 export function isEqualStringify(objA: any, objB: any) {
   if (objA === objB) {
     return true;
   }
 
   return stringify(objA) === stringify(objB);
+}
+
+export function mapPropsToChildren(children: any, props: any) {
+  return Array.isArray(children)
+    ? children.map((child) => {
+        return React.isValidElement(child) ? React.cloneElement<any>(child, props) : child;
+      })
+    : React.isValidElement(children)
+    ? React.cloneElement<any>(children, props)
+    : children;
 }

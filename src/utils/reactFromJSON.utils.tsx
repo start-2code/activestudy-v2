@@ -12,7 +12,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import useRole from '../hooks/useRole';
 import { ControlObject, ControlType, DraggableElement, FormControlLabelElement, Settings } from '../types';
-import { getElemIndex, isEqualStringify, toNormalizedString } from './primitives';
+import { isEqualStringify, mapPropsToChildren, toNormalizedString } from './primitives';
 
 const alphanumericEncoder: AlphanumericEncoder = new AlphanumericEncoder();
 
@@ -103,14 +103,24 @@ export const draggableDoubleTextAreaTemplate = ({ x = 0.1, y = 0.1, defaultScore
   },
 });
 
-const Control = ({ control, disabled, ...props }: { control: ControlObject; disabled?: boolean }) => {
+const Control = ({
+  control,
+  disabled,
+  tabIndex,
+  ...props
+}: {
+  control: ControlObject;
+  disabled?: boolean;
+  tabIndex: number;
+  [key: string]: any;
+}) => {
   switch (control.type) {
     case 'Radio':
       return <Radio disabled={disabled} {...props} />;
     case 'Checkbox':
       return <Checkbox disabled={disabled} {...props} />;
     default:
-      return <div {...props} />;
+      return null;
   }
 };
 
@@ -175,8 +185,10 @@ export const getComponentMapping = ({
     position,
     score,
     correctAnswers = [],
+    tabIndex,
     ...props
   }: any) => {
+    const elemIndex = propIndex; // index of the element in the array
     const ref = useRef<any>();
     const id = useId();
     const { role } = useRole();
@@ -285,6 +297,11 @@ export const getComponentMapping = ({
       };
     }, [isCorrect]);
 
+    const mappedChildren = useMemo(
+      () => mapPropsToChildren(children, { elemIndex, tabIndex }),
+      [children, elemIndex, tabIndex]
+    );
+
     return (
       <Draggable
         key={propKey}
@@ -295,7 +312,7 @@ export const getComponentMapping = ({
         cancel={`[class^=Resizable-]`}
         position={{ x: 0, y: 0 }}
         scale={settings.zoom}
-        defaultClassName={`Draggable propIndex-${propIndex}`}
+        defaultClassName="Draggable"
         {...props}
       >
         <Box
@@ -326,28 +343,63 @@ export const getComponentMapping = ({
               onResize={onResize}
               onResizeStop={onResize}
             >
-              <Box sx={teacherBorderStyle}>{children}</Box>
+              <Box sx={teacherBorderStyle}>{mappedChildren}</Box>
             </Resizable>
           ) : (
             <Box className="FakeResizable">
-              <Box sx={studentBorderStyle}>{children}</Box>
+              <Box sx={studentBorderStyle}>{mappedChildren}</Box>
             </Box>
           )}
         </Box>
       </Draggable>
     );
   },
-  RadioGroup: ({ propKey, propIndex, _type, row, className, ...props }: any) => {
+  RadioGroup: ({ elemIndex, tabIndex, propKey, propIndex, _type, row, className, children, ...props }: any) => {
+    const mappedChildren = useMemo(
+      () => mapPropsToChildren(children, { elemIndex, tabIndex }),
+      [children, elemIndex, tabIndex]
+    );
+
     return (
-      <RadioGroup key={propKey} row={row} className={clsx(className, row ? 'Group-row' : 'Group-column')} {...props} />
+      <RadioGroup
+        key={propKey}
+        row={row}
+        className={clsx(className, row ? 'Group-row' : 'Group-column')}
+        children={mappedChildren}
+        {...props}
+      />
     );
   },
-  FormGroup: ({ propKey, propIndex, _type, row, className, ...props }: any) => {
+  FormGroup: ({ elemIndex, tabIndex, propKey, propIndex, _type, row, className, children, ...props }: any) => {
+    const mappedChildren = useMemo(
+      () => mapPropsToChildren(children, { elemIndex, tabIndex }),
+      [children, elemIndex, tabIndex]
+    );
+
     return (
-      <FormGroup key={propKey} row={row} className={clsx(className, row ? 'Group-row' : 'Group-column')} {...props} />
+      <FormGroup
+        key={propKey}
+        row={row}
+        className={clsx(className, row ? 'Group-row' : 'Group-column')}
+        children={mappedChildren}
+        {...props}
+      />
+    );
+  },
+  FormControlLabel: ({ elemIndex, tabIndex, propKey, propIndex, _type, control, ...props }: any) => {
+    return (
+      <FormControlLabel
+        key={propKey}
+        {...props}
+        onFocus={(e) => setSelectedComponentIndex?.(elemIndex)}
+        onChange={(e: any) => markChecked?.(control, propIndex, !!e?.target?.checked)}
+        control={<Control control={control} disabled={renderType === 'mini'} tabIndex={tabIndex} />}
+      />
     );
   },
   TextField: ({
+    elemIndex,
+    tabIndex,
     propKey,
     propIndex,
     _type,
@@ -381,14 +433,16 @@ export const getComponentMapping = ({
         InputProps={InputProps}
         sx={finalSx}
         {...props}
-        onFocus={(e) => setSelectedComponentIndex?.(getElemIndex(e.target))}
+        onFocus={(e) => setSelectedComponentIndex?.(elemIndex)}
         onChange={(e: any) => {
-          setTextValue?.(getElemIndex(e.target), e.target.value);
+          setTextValue?.(elemIndex, e.target.value);
         }}
       />
     );
   },
   DoubleTextField: ({
+    elemIndex,
+    tabIndex,
     propKey,
     propIndex,
     _type,
@@ -407,10 +461,8 @@ export const getComponentMapping = ({
     }, [value]);
 
     useEffect(() => {
-      const idx = getElemIndex(ref.current);
-
       if (!isEqualStringify(value, inputValues)) {
-        setTextValue?.(idx, inputValues);
+        setTextValue?.(elemIndex, inputValues);
       }
     }, [inputValues]);
 
@@ -426,6 +478,14 @@ export const getComponentMapping = ({
       return { width, height, pointerEvents: (renderType === 'mini' ? 'none' : undefined) as any };
     }, [height, width]);
 
+    const textFieldXs = useMemo(() => {
+      return {
+        width: '100%',
+        height: '50%',
+        ...sx,
+      };
+    }, [sx]);
+
     return (
       <Stack ref={ref} direction="column" spacing={0} gap={pt + pb === 0 ? 0 : 1} sx={stackSx}>
         {[0, 1].map((item) => (
@@ -437,14 +497,9 @@ export const getComponentMapping = ({
             className={clsx(className)}
             inputProps={inputProps}
             InputProps={InputProps}
-            sx={{
-              width: '100%',
-              height: '50%',
-              ...sx,
-            }}
+            sx={textFieldXs}
             value={inputValues[item] || ''}
-            {...props}
-            onFocus={(e) => setSelectedComponentIndex?.(getElemIndex(e.target))}
+            onFocus={(e) => setSelectedComponentIndex?.(elemIndex)}
             onChange={(e: any) => {
               setInputValues((prevInputValues) => {
                 const nextInputValues = [...prevInputValues];
@@ -454,18 +509,10 @@ export const getComponentMapping = ({
                 return nextInputValues;
               });
             }}
+            {...props}
           />
         ))}
       </Stack>
     );
   },
-  FormControlLabel: ({ propKey, propIndex, _type, control, ...props }: any) => (
-    <FormControlLabel
-      key={propKey}
-      {...props}
-      onFocus={(e) => setSelectedComponentIndex?.(getElemIndex(e.target))}
-      onChange={(e: any) => markChecked?.(control, propIndex, !!e?.target?.checked)}
-      control={<Control control={control} disabled={renderType === 'mini'} />}
-    />
-  ),
 });
