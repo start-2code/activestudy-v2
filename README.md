@@ -44,6 +44,10 @@ npm start
 
 Once ready, it will be accessible via http://localhost:3000/
 
+## Disable 'teacher' role
+
+To disable 'teacher' role and PDF-uploads you can go to [config.json](server/config.json) file and set `"disable_teacher": true`
+
 ## AWS EC2 Instance Deployment
 
 - Login to your EC2 via ssh
