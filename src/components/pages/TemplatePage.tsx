@@ -45,7 +45,8 @@ function getSlides(id: string, data: UploadsResponseData | null): string[] {
 export default function TemplatePage() {
   const { id = '' } = useParams();
   const { role } = useRole();
-  const { setPageName, setPagePrefix, pagePrefix, pageName, setIsPageNameEditable } = usePageName();
+  //const { setPageName, setPagePrefix, pagePrefix, pageName, setIsPageNameEditable } = usePageName();
+  const { setPageName, setPagePrefix, pagePrefix, pageName,setIsPageNameEditable } = usePageName();
   const windowSize = useWindowSize();
 
   const { data, isLoading, error } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
@@ -107,17 +108,17 @@ export default function TemplatePage() {
   useEffect(() => {
 
 
-    setPagePrefix(role === 'teacher' ? 'Edit Activity: ' : 'Assignment: ');
-    setPageName(id);
-    //if ( role === 'teacher') {
-    //  setPagePrefix('Edit Activity');
-    //  setPageName(id);
-    //  setIsPageNameEditable(true);
-    //} else {
-    //  setPagePrefix('Assignment');
-    //  setPageName(id);
-    //  setIsPageNameEditable(false);      
-    //}
+    //setPagePrefix(role === 'teacher' ? 'Edit Activity: ' : 'Assignment: ');
+    //setPageName(id);
+    if ( role === 'teacher') {
+      setPagePrefix('Edit Activity');
+      setPageName(id);
+      setIsPageNameEditable(true);
+    } else {
+      setPagePrefix('Assignment');
+      setPageName(id);
+      setIsPageNameEditable(false);      
+    }
 
     if (role === 'teacher') {
       fetchComponents.call();
