@@ -1,4 +1,6 @@
 import AddIcon from '@mui/icons-material/Add';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import RemoveIcon from '@mui/icons-material/Remove';
 import { Box, DialogActions, DialogContent, Divider, MenuItem, Stack, Typography } from '@mui/material';
 import Button from '@mui/material/Button';
@@ -43,7 +45,7 @@ function getSlides(id: string, data: UploadsResponseData | null): string[] {
 export default function TemplatePage() {
   const { id = '' } = useParams();
   const { role } = useRole();
-  const { setPageName, setPagePrefix } = usePageName();
+  const { setPageName, setPagePrefix, pagePrefix, pageName, setIsPageNameEditable } = usePageName();
   const windowSize = useWindowSize();
 
   const { data, isLoading, error } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
@@ -58,6 +60,7 @@ export default function TemplatePage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isWideScreen, setIsWideScreen] = useState(true);
   const [showStudentsScore, setShowStudentsScore] = useState(false);
+  const [isLeftPaneVisible, setIsLeftPaneVisible] = useState(true);
 
   const {
     value: components,
@@ -102,8 +105,20 @@ export default function TemplatePage() {
   }, [windowSize, settings]);
 
   useEffect(() => {
+
+
     setPagePrefix(role === 'teacher' ? 'Edit Activity: ' : 'Assignment: ');
     setPageName(id);
+    //if ( role === 'teacher') {
+    //  setPagePrefix('Edit Activity');
+    //  setPageName(id);
+    //  setIsPageNameEditable(true);
+    //} else {
+    //  setPagePrefix('Assignment');
+    //  setPageName(id);
+    //  setIsPageNameEditable(false);      
+    //}
+
     if (role === 'teacher') {
       fetchComponents.call();
     } else {
@@ -325,89 +340,95 @@ export default function TemplatePage() {
         />
 
         <Stack spacing={1} direction="row" sx={{ maxWidth: 'calc(100vw - 16px)', minHeight: '100vh' }}>
-          <Box sx={{ maxHeight: `calc(100vh - ${OFFSET_TOP}px)`, overflowY: 'scroll', overflowX: 'auto' }}>
-            <Box
-              ref={minisRef}
-              gap={1}
-              display="flex"
-              flexDirection="column"
-              sx={{ width: 220, minWidth: 220, height: 'auto', flex: '1 1 auto' }}
-            >
-              {slides?.length
-                ? slides.map((slide, i) => (
-                    <Box
-                      key={slide}
-                      onClick={() => {
-                        setSelectedSlideIndex(i);
-                        setSelectedComponentIndex(-1);
-
-                        setTimeout(() => {
-                          canvasParentRef?.current.scrollTo(0, 0);
-                        });
-                      }}
-                      sx={{
-                        background: i === selectedSlideIndex ? 'rgb(253, 247, 230)' : 'transparent',
-                        height: 200,
-                        p: 1,
-                        position: 'relative',
-                      }}
-                    >
+          {isLeftPaneVisible && (          
+            <Box sx={{ maxHeight: `calc(100vh - ${OFFSET_TOP}px)`, overflowY: 'scroll', overflowX: 'auto' }}>
+              <Box
+                ref={minisRef}
+                gap={1}
+                display="flex"
+                flexDirection="column"
+                sx={{ width: 220, minWidth: 220, height: 'auto', flex: '1 1 auto' }}
+              >
+                {slides?.length
+                  ? slides.map((slide, i) => (
                       <Box
+                        key={slide}
+                        onClick={() => {
+                          setSelectedSlideIndex(i);
+                          setSelectedComponentIndex(-1);
+
+                          setTimeout(() => {
+                            canvasParentRef?.current.scrollTo(0, 0);
+                          });
+                        }}
                         sx={{
-                          position: 'absolute',
+                          background: i === selectedSlideIndex ? 'rgb(253, 247, 230)' : 'transparent',
+                          height: 200,
                           p: 1,
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          display: 'flex',
-                          justifyContent: 'center',
+                          position: 'relative',
                         }}
                       >
-                        <Box sx={{ position: 'absolute', left: 0, top: 0, fontSize: 12, p: 1 }}>{i + 1}</Box>
-
-                        <img
-                          src={slide}
-                          alt={slide}
-                          style={{
+                        <Box
+                          sx={{
                             position: 'absolute',
-                            height: 'calc(100% - 16px)',
-                            border: `2px solid ${i === selectedSlideIndex ? '#eda912' : 'lightgray'}`,
-                            borderRadius: 4,
-                          }}
-                        />
-                      </Box>
-
-                      <Box
-                        sx={{
-                          position: 'absolute',
-                          p: 1,
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          display: 'flex',
-                          justifyContent: 'center',
-                          paddingLeft: 'calc((220px - (100% - 16px) / 1.414) / 2)',
-                          paddingRight: 'calc((220px - (100% - 16px) / 1.414) / 2)',
-                        }}
-                      >
-                        <div
-                          style={{
-                            zoom: minisRatio || DEFAULT_MINI_PREVIEW_RATIO,
-                            position: 'relative',
-                            width: '100%',
+                            p: 1,
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            display: 'flex',
+                            justifyContent: 'center',
                           }}
                         >
-                          <ReactFromJSON entry={components[i]} mapping={componentMappingMini} />
-                        </div>
-                      </Box>
-                    </Box>
-                  ))
-                : null}
-            </Box>
-          </Box>
+                          <Box sx={{ position: 'absolute', left: 0, top: 0, fontSize: 12, p: 1 }}>{i + 1}</Box>
 
+                          <img
+                            src={slide}
+                            alt={slide}
+                            style={{
+                              position: 'absolute',
+                              height: 'calc(100% - 16px)',
+                              border: `2px solid ${i === selectedSlideIndex ? '#eda912' : 'lightgray'}`,
+                              borderRadius: 4,
+                            }}
+                          />
+                        </Box>
+
+                        <Box
+                          sx={{
+                            position: 'absolute',
+                            p: 1,
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            display: 'flex',
+                            justifyContent: 'center',
+                            paddingLeft: 'calc((220px - (100% - 16px) / 1.414) / 2)',
+                            paddingRight: 'calc((220px - (100% - 16px) / 1.414) / 2)',
+                          }}
+                        >
+                          <div
+                            style={{
+                              zoom: minisRatio || DEFAULT_MINI_PREVIEW_RATIO,
+                              position: 'relative',
+                              width: '100%',
+                            }}
+                          >
+                            <ReactFromJSON entry={components[i]} mapping={componentMappingMini} />
+                          </div>
+                        </Box>
+                      </Box>
+                    ))
+                  : null}
+              </Box>
+            </Box>
+          )}
+          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+            <IconButton onClick={() => setIsLeftPaneVisible(!isLeftPaneVisible)}>
+              {isLeftPaneVisible ? <ChevronLeftIcon /> : <ChevronRightIcon />}
+            </IconButton>
+          </Box>
           <Box
             ref={canvasParentRef}
             display="flex"
