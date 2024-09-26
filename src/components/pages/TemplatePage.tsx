@@ -84,6 +84,46 @@ export default function TemplatePage() {
     currentScore,
   } = useToolbarElemProps();
 
+  const [currentPage, setCurrentPage] = useState(0);
+  const totalPages = slides.length; // Assuming `slides` is an array of your pages
+
+  // Refs to store the components
+  //const focusableElementsRefs = useRef<HTMLDivElement[][]>([]);
+  const focusableElementsRefs = useRef<HTMLElement[][]>([]);
+
+  const handlePreviousPage = useCallback(() => {
+    console.log('PrevPageCaleld'); 
+    setCurrentPage((prev) => Math.max(prev - 1, 0));
+    setSelectedSlideIndex((prev) => Math.max(prev - 1, 0));
+  }, [currentPage]);
+
+  const handleNextPage = useCallback(() => {
+    console.log('NextPageCaleld'); 
+    setCurrentPage((prev) => Math.min(prev + 1, totalPages - 1));
+    setSelectedSlideIndex((prev) => Math.min(prev + 1, totalPages - 1));
+  }, [totalPages,currentPage]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft') {
+        handlePreviousPage();
+      } else if (event.key === 'ArrowRight') {
+        handleNextPage();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [handlePreviousPage, handleNextPage]);
+  
+  useEffect(() => {
+    console.log('Current page changed:', currentPage); // Log when the page changes
+  }, [currentPage]);
+
+  
   const fetchComponents = useEndpoint<ResponseData>(`/api/components/${id}`, {
     callOnInit: true,
     onFetch: ({ data }: any) => {
@@ -146,6 +186,10 @@ export default function TemplatePage() {
 
     setMinisRatio((minisRef.current.querySelector('img')?.width || 130) / canvasRef.current.offsetWidth);
   });
+
+  
+
+
 
   const subComponentPropsPath = useMemo(() => {
     return [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props'];
@@ -284,6 +328,7 @@ export default function TemplatePage() {
     });
   }, 10);
 
+
   return (
     <Grid container spacing={2}>
       <Grid xs={12}>
@@ -330,7 +375,28 @@ export default function TemplatePage() {
             <ActionButton onClick={() => setShowStudentsScore(true)}>Get my score</ActionButton>
           )}
         </PrimaryToolbar>
-        <SecondaryToolbar role={role} settings={settings} patchSettings={patchSettings} isLoading={isLoading} />
+        <SecondaryToolbar role={role} settings={settings} patchSettings={patchSettings} isLoading={isLoading} >
+          <Box display="flex" alignItems="center">
+            <IconButton onClick={handlePreviousPage} disabled={currentPage === 0}>
+              <ChevronLeftIcon />
+            </IconButton>
+
+            <Typography variant="body2">
+              {`${currentPage + 1} of ${totalPages}`}
+            </Typography>
+
+            <IconButton onClick={handleNextPage} disabled={currentPage === totalPages - 1}>
+              <ChevronRightIcon />
+            </IconButton>
+
+
+          </Box>
+
+
+
+          </SecondaryToolbar>
+      
+      
       </Grid>
 
       <Grid xs={12}>
