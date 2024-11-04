@@ -79,7 +79,7 @@ export const draggableTextAreaTemplate = ({ x = 0.05, y = 0.1, defaultScore = 1 
       type: 'TextField',
       props: {
         name: uuidv4(),
-        value: 'Type your answer here',
+        value: '',
         sx: { zoom: 1, pl: 1, pt: 1, pr: 1, pb: 1, backgroundColor: '#ffffffff' },
       },
     },
@@ -96,7 +96,7 @@ export const draggableDoubleTextAreaTemplate = ({ x = 0.1, y = 0.1, defaultScore
       type: 'DoubleTextField',
       props: {
         name: uuidv4(),
-        value: ['Text 1', 'Text 2'],
+        value: ['', ''],
         sx: { zoom: 1, pl: 1, pt: 1, pr: 1, pb: 1, backgroundColor: '#ffffffff' },
       },
     },

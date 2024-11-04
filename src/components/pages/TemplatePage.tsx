@@ -103,21 +103,21 @@ export default function TemplatePage() {
     setSelectedSlideIndex((prev) => Math.min(prev + 1, totalPages - 1));
   }, [totalPages,currentPage]);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowLeft') {
-        handlePreviousPage();
-      } else if (event.key === 'ArrowRight') {
-        handleNextPage();
-      }
-    };
+  //useEffect(() => {
+    //const handleKeyDown = (event: KeyboardEvent) => {
+    //  if (event.key === 'ArrowLeft') {
+    //    handlePreviousPage();
+    //  } else if (event.key === 'ArrowRight') {
+    //    handleNextPage();
+    //  }
+    //};
 
-    window.addEventListener('keydown', handleKeyDown);
+    //window.addEventListener('keydown', handleKeyDown);
 
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [handlePreviousPage, handleNextPage]);
+    //return () => {
+      //window.removeEventListener('keydown', handleKeyDown);
+    //};
+  //}, [handlePreviousPage, handleNextPage]);
   
   useEffect(() => {
     console.log('Current page changed:', currentPage); // Log when the page changes
@@ -377,7 +377,11 @@ export default function TemplatePage() {
         </PrimaryToolbar>
         <SecondaryToolbar role={role} settings={settings} patchSettings={patchSettings} isLoading={isLoading} >
           <Box display="flex" alignItems="center">
-            <IconButton onClick={handlePreviousPage} disabled={currentPage === 0}>
+            <Typography variant="body1">
+	    { `Alt + X Next Page ; Alt Z Prev Page`  }
+	    </Typography>
+	  
+	    <IconButton onClick={handlePreviousPage} disabled={currentPage === 0}>
               <ChevronLeftIcon />
             </IconButton>
 

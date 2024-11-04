@@ -3,6 +3,7 @@ import { Box, DialogActions, DialogContent, IconButton } from '@mui/material';
 import Button from '@mui/material/Button';
 import React, { useState } from 'react';
 
+import useConfig from '../../hooks/useConfig';
 import useEndpoint from '../../hooks/useEndpoint';
 import usePageName from '../../hooks/usePageName';
 import { ResponseData } from '../../types';
@@ -14,6 +15,7 @@ export default function EditableActivityName() {
   const { pageName, isPageNameEditable } = usePageName();
   const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
   const [nextPageName, setNextPageName] = useState<string>(pageName);
+  const config = useConfig();
 
   const renamePage = useEndpoint<ResponseData>('', { method: 'POST' });
 
@@ -30,7 +32,7 @@ export default function EditableActivityName() {
 
   return (
     <>
-      {isPageNameEditable ? (
+      {isPageNameEditable && config && !config?.disable_teacher ? (
         <>
           <IconButton
             size="small"
