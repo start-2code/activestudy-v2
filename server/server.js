@@ -40,8 +40,18 @@ app.use('/dir/uploads', express.static('server/uploads'));
 
 app.post('/api/config', async (req, res) => {
   console.log(`GET /api/config`);
+  const config = getConfig();
+  const host = req.headers.host;
+  const subdomain = host.split('.')[0];
+  console.log(subdomain);
+  if (subdomain === 'edit') {
+    console.log('Edit subdomain accessed');
+    // Enable specific features
+    config.disable_teacher = false;
+  }  
 
-  res.json(getConfig());
+  res.json(config);
+  //res.json(getConfig());
 });
 
 app.post('/api/convert-pdf', async (req, res) => {
