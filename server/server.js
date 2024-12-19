@@ -56,18 +56,19 @@ app.post('/api/config', async (req, res) => {
 
 app.post('/api/convert-pdf', async (req, res) => {
   console.log(`POST /api/convert-pdf`);
-
+  
   const host = req.headers.host;
   const subdomain = host.split('.')[0];
   console.log(subdomain);
-  
+  const config = getConfig();
+
   if (subdomain === 'edit') {
     console.log('Edit subdomain accessed');
+    config.disable_teacher = false;
     // Enable specific features
   } else if (subdomain === 'test') {
     console.log('Test subdomain accessed');
-    const config = getConfig();
-  
+
     if (config?.disable_teacher) {
       res.status(401).json({ success: false, error: 'This action is disabled' });
       return;
