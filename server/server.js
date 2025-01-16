@@ -25,39 +25,42 @@ async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
   // Read the PDF file
   const data = await fsPromises.readFile(fileUploadPath);
 
-  // Load the PDF document
-  const pdf = await getDocument({ data }).promise;
+  // Create PDF loading task
+  const loadingTask = getDocument({data: data});
 
-  // Calculate dimensions (matching your original specs)
+  // Load the PDF document
+  const pdf = await loadingTask.promise;
+
+  // Calculate dimensions
   const width = Math.round(2550 * 0.5);  // 1275
   const height = Math.round(3300 * 0.5); // 1650
-  const scale = width / 612; // assuming standard PDF width of 612 points
+  const scale = width / 612;
 
   // Process each page
   for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
     const page = await pdf.getPage(pageNum);
-
-    // Set up canvas with desired dimensions
-    const canvas = createCanvas(width, height);
+    const canvas = await createCanvas(width, height);
     const context = canvas.getContext('2d');
 
-    // Scale viewport to match desired dimensions
-    const viewport = page.getViewport({ scale });
+    const viewport = page.getViewport({scale: scale});
 
-    // Render page to canvas
-    await page.render({
-      canvasContext: context,
-      viewport
-    }).promise;
+    try {
+      await page.render({
+        canvasContext: context,
+        viewport: viewport
+      }).promise;
 
-    // Save the image
-    const imagePath = path.join(imagesUploadsDir, `untitled.${pageNum}.png`);
-    const buffer = canvas.toBuffer('image/png');
-    await fs.writeFile(imagePath, buffer);
+      const imagePath = path.join(imagesUploadsDir, `untitled.${pageNum}.png`);
+      const buffer = canvas.toBuffer('image/png');
+      await fsPromises.writeFile(imagePath, buffer);
+    } catch (error) {
+      console.error('Error rendering page:', error);
+      throw error;
+    }
   }
 
   console.log(`After processing PDF`);
-
+  return true;
 }
 
 const __filename = fileURLToPath(import.meta.url);
@@ -109,7 +112,7 @@ app.post('/api/config', async (req, res) => {
 
 app.post('/api/convert-pdf', async (req, res) => {
   console.log(`POST /api/convert-pdf`);
-  
+
   const host = req.headers.host;
   const subdomain = host.split('.')[0];
   console.log(subdomain);
@@ -178,11 +181,8 @@ app.post('/api/convert-pdf', async (req, res) => {
 
 
 
-  
-  if (convert?.bulk) {
-    console.log(`Before call convert.bulk`);
-    await convert.bulk(-1);
-    console.log(`After call convert.bulk`);
+
+  if (result) { // changed condition to check result of convertPdfToImages
 
     console.log(`Success, return new path`, `/${path.join('uploads', randomDir)}`);
     res.json({
