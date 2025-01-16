@@ -1,3 +1,4 @@
+
 import bodyParser from 'body-parser';
 import dotenv from 'dotenv';
 import express from 'express';
@@ -100,7 +101,6 @@ app.post('/api/config', async (req, res) => {
   }  
 
   res.json(config);
-  //res.json(getConfig());
 });
 
 app.post('/api/convert-pdf', async (req, res) => {
@@ -114,7 +114,6 @@ app.post('/api/convert-pdf', async (req, res) => {
   if (subdomain === 'edit') {
     console.log('Edit subdomain accessed');
     config.disable_teacher = false;
-    // Enable specific features
   } else if (subdomain === 'test') {
     console.log('Test subdomain accessed');
 
@@ -132,9 +131,7 @@ app.post('/api/convert-pdf', async (req, res) => {
   }
 
   const timestamp = Date.now();
-
   const randomDir = `${timestamp}_${getRandomSalt()}`;
-
   const currentUploadsDir = path.join(UPLOADS_DIR, randomDir);
 
   console.log(`Create uploads dir with random sub-dir`);
@@ -143,28 +140,24 @@ app.post('/api/convert-pdf', async (req, res) => {
 
   const fileUploadPath = path.join(currentUploadsDir, file.name);
 
-  console.log(`Move uploaded file to uploads dir`);
-  await new Promise((resolve, reject) => {
-    file.mv(fileUploadPath, function (err) {
-      if (err) {
-        reject(err);
-        return;
-      }
-
-      resolve(true);
-    });
-  });
-
-  console.log(`Create dir for images`);
-  const imagesUploadsDir = path.join(UPLOADS_DIR, randomDir, 'images');
-  fs.mkdirSync(imagesUploadsDir, { recursive: true });
-
   try {
+    console.log(`Move uploaded file to uploads dir`);
+    await new Promise((resolve, reject) => {
+      file.mv(fileUploadPath, function (err) {
+        if (err) {
+          reject(err);
+          return;
+        }
+        resolve(true);
+      });
+    });
+
+    console.log(`Create dir for images`);
+    const imagesUploadsDir = path.join(UPLOADS_DIR, randomDir, 'images');
+    fs.mkdirSync(imagesUploadsDir, { recursive: true });
+
     const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
     console.log(`Conversion complete with ${result.numPages} pages`);
-  } catch (error) {
-    console.error('PDF conversion failed:', error);
-  }
 
     console.log(`Success, return new path`, `/${path.join('uploads', randomDir)}`);
     res.json({
@@ -261,5 +254,5 @@ app.get(/.*/, (req, res) => {
 
 app.listen(port, () => {
   setDefaultConfig();
-  console.log(`Server is running at http://localhost:${port}`);
+  console.log(`Server is running at http://0.0.0.0:${port}`);
 });
