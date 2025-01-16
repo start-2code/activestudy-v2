@@ -4,7 +4,7 @@ import express from 'express';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
 import path, { dirname } from 'path';
-import convert from 'pdf-img-convert';
+import { convert } from 'pdf-img-convert';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
