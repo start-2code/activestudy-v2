@@ -7,14 +7,16 @@ import * as fsPromises from 'fs/promises';
 import path, { dirname } from 'path';
 import { fromPath } from 'pdf2pic';
 import { fileURLToPath } from 'url';
-import { getDocument } from 'pdfjs-dist';
-import { createCanvas } from 'canvas';
-const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.js');
+import * as pdfjs from 'pdfjs-dist';
+//import { getDocument } from 'pdfjs-dist';
+//import { createCanvas } from 'canvas';
+import pdfjsLib from 'pdfjs-dist/legacy/build/pdf.js';
 
+//const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-
-// Configure PDF.js worker
+// Configure PDF.js for Node environment
+//const pdfjsWorkerPath = path.join(__dirname, '../node_modules/pdfjs-dist/legacy/build/pdf.worker.js');
 pdfjsLib.GlobalWorkerOptions.workerSrc = path.join(__dirname, '../node_modules/pdfjs-dist/legacy/build/pdf.worker.js');
 
 //pdfjs.GlobalWorkerOptions.workerSrc = pdfjsWorkerPath;
@@ -24,17 +26,17 @@ async function createCanvas(width, height) {
   return canvas.createCanvas(width, height);
 }
 
-async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
+async function convertPdfToImages(fileUploadPath, imagesUploadsDir,file) {
   console.log(`Before processing PDF`);
 
 try {
     // Read the PDF file synchronously
     const data = fs.readFileSync(fileUploadPath);
 
-    // Load the PDF document using getDocument
-    const loadingTask = getDocument({data: new Uint8Array(data)});
-    const pdf = await loadingTask.promise;
-
+    // Load the PDF document
+    //const loadingTask = pdfjs.getDocument(new Uint8Array(data));
+    //const pdf = await loadingTask.promise;
+    const pdf = await pdfjsLib.getDocument({ data: file }).promise;
     // Calculate dimensions
     const width = Math.round(2550 * 0.5);  // 1275
     const height = Math.round(3300 * 0.5); // 1650
@@ -185,7 +187,7 @@ app.post('/api/convert-pdf', async (req, res) => {
   //});
 
   console.log(`Before PDF conversion`);
-  const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
+  const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir,file);
   console.log(`After PDF conversion`);
   console.log(`After call fromPath`);
 
