@@ -25,11 +25,8 @@ async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
   // Read the PDF file
   const data = await fsPromises.readFile(fileUploadPath);
 
-  // Create PDF loading task
-  const loadingTask = getDocument({data: data});
-
-  // Load the PDF document
-  const pdf = await loadingTask.promise;
+  // Load the PDF document directly
+  const pdf = await getDocument(new Uint8Array(data)).promise;
 
   // Calculate dimensions
   const width = Math.round(2550 * 0.5);  // 1275
