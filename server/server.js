@@ -9,7 +9,15 @@ import { fromPath } from 'pdf2pic';
 import { fileURLToPath } from 'url';
 import * as pdfjs from 'pdfjs-dist';
 import { getDocument } from 'pdfjs-dist';
+//import { createCanvas } from 'canvas';
 
+
+//const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+// Configure PDF.js for Node environment
+const pdfjsWorkerPath = path.join(__dirname, '../node_modules/pdfjs-dist/legacy/build/pdf.worker.js');
+pdfjs.GlobalWorkerOptions.workerSrc = pdfjsWorkerPath;
 // Helper function to create canvas
 async function createCanvas(width, height) {
   const canvas = await import('canvas');
@@ -19,54 +27,54 @@ async function createCanvas(width, height) {
 async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
   console.log(`Before processing PDF`);
 
-  // Set worker source
-  const workerSrc = path.join(process.cwd(), 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.js');
-  pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+try {
+    // Read the PDF file synchronously
+    const data = fs.readFileSync(fileUploadPath);
 
-  // Read the PDF file
-  const data = await fsPromises.readFile(fileUploadPath);
-  
-  // Load the PDF document
-  const pdf = await pdfjs.getDocument({
-    data: new Uint8Array(data),
-    verbosity: 0,
-    disableFontFace: true
-  }).promise;
+    // Load the PDF document
+    const loadingTask = pdfjs.getDocument(new Uint8Array(data));
+    const pdf = await loadingTask.promise;
 
-  // Calculate dimensions
-  const width = Math.round(2550 * 0.5);  // 1275
-  const height = Math.round(3300 * 0.5); // 1650
-  const scale = width / 612;
+    // Calculate dimensions
+    const width = Math.round(2550 * 0.5);  // 1275
+    const height = Math.round(3300 * 0.5); // 1650
+    const scale = width / 612; // standard PDF width
 
-  // Process each page
-  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-    const page = await pdf.getPage(pageNum);
-    const canvas = await createCanvas(width, height);
-    const context = canvas.getContext('2d');
+    // Process each page
+    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+      const page = await pdf.getPage(pageNum);
 
-    const viewport = page.getViewport({scale: scale});
+      // Set up canvas
+      const canvas = createCanvas(width, height);
+      const context = canvas.getContext('2d');
 
-    try {
+      // Scale viewport
+      const viewport = page.getViewport({ scale });
+
+      // Render page
       await page.render({
         canvasContext: context,
-        viewport: viewport
+        viewport
       }).promise;
 
+      // Save image
       const imagePath = path.join(imagesUploadsDir, `untitled.${pageNum}.png`);
-      const buffer = canvas.toBuffer('image/png');
-      await fsPromises.writeFile(imagePath, buffer);
-    } catch (error) {
-      console.error('Error rendering page:', error);
-      throw error;
-    }
-  }
+      fs.writeFileSync(imagePath, canvas.toBuffer('image/png'));
 
-  console.log(`After processing PDF`);
-  return true;
+      console.log(`Processed page ${pageNum}`);
+    }
+
+    console.log(`After processing PDF`);
+
+
+  } catch (error) {
+    console.error('Error in PDF conversion:', error);
+    throw error;
+  }
 }
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+//const __filename = fileURLToPath(import.meta.url);
+//const __dirname = dirname(__filename);
 
 dotenv.config();
 
