@@ -6,7 +6,7 @@ import fileUpload from 'express-fileupload';
 import fs from 'fs';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
-import PDFParser from 'pdf-parse';
+import pdfParse from 'pdf-parse';
 import sharp from 'sharp';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -27,7 +27,7 @@ async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
     const dataBuffer = fs.readFileSync(fileUploadPath);
 
     // Parse PDF to get number of pages
-    const pdfData = await PDFParser(dataBuffer);
+    const pdfData = await pdfParse(dataBuffer);
     const numPages = pdfData.numpages;
 
     console.log(`PDF has ${numPages} pages`);
