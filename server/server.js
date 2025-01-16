@@ -11,7 +11,7 @@ import pkg from 'pdfjs-dist';
 const { getDocument } = pkg;
 
 // Helper function to create canvas
-function createCanvas(width, height) {
+async function createCanvas(width, height) {
   const canvas = await import('canvas');
   return canvas.createCanvas(width, height);
 }
