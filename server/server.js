@@ -4,7 +4,7 @@ import express from 'express';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
 import path, { dirname } from 'path';
-import { convert } from 'pdf-img-convert';
+import pdfConverter from 'pdf-img-convert';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -112,7 +112,7 @@ app.post('/api/convert-pdf', async (req, res) => {
 
   try {
     console.log(`Converting PDF to images`);
-    const pages = await convert(fileUploadPath);
+    const pages = await pdfConverter.convert(fileUploadPath);
     
     for (let i = 0; i < pages.length; i++) {
       const imagePath = path.join(imagesUploadsDir, `untitled.${i + 1}.png`);
