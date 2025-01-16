@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import express from 'express';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
+import * as fsPromises from 'fs/promises';
 import path, { dirname } from 'path';
 import { fromPath } from 'pdf2pic';
 import { fileURLToPath } from 'url';
@@ -22,7 +23,7 @@ async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
   pdfjs.GlobalWorkerOptions.workerSrc = path.join(__dirname, '../node_modules/pdfjs-dist/build/pdf.worker.js');
 
   // Read the PDF file
-  const data = await fs.readFile(fileUploadPath);
+  const data = await fsPromises.readFile(fileUploadPath);
 
   // Load the PDF document
   const pdf = await getDocument({ data }).promise;
