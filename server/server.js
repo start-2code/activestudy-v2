@@ -5,7 +5,6 @@ import express from 'express';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
 import path, { dirname } from 'path';
-
 import { fileURLToPath } from 'url';
 import PDFParser from 'pdf-parse';
 import sharp from 'sharp';
