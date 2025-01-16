@@ -1,5 +1,5 @@
 
-modules = ["nodejs-20", "web", "bash", "graphicsmagick", "imagemagick"]
+modules = ["nodejs-20", "web", "bash", "graphicsmagick", "imagemagick", "pkgs.graphicsmagick"]
 run = "npm run start"
 
 [nix]
