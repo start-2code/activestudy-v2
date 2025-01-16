@@ -45,7 +45,7 @@ async function convertPdfToImages(fileUploadPath, imagesUploadsDir, file) {
       const page = await pdf.getPage(pageNum);
 
       // Set up canvas
-      const canvas = createCanvas(width, height);
+      const canvas = await createCanvas(width, height);
       const context = canvas.getContext('2d');
 
       // Scale viewport
