@@ -3,78 +3,12 @@ import dotenv from 'dotenv';
 import express from 'express';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
-import * as fsPromises from 'fs/promises';
 import path, { dirname } from 'path';
 import { fromPath } from 'pdf2pic';
 import { fileURLToPath } from 'url';
-import * as pdfjs from 'pdfjs-dist';
-//import { getDocument } from 'pdfjs-dist';
-//import { createCanvas } from 'canvas';
-import pdfjsLib from 'pdfjs-dist/legacy/build/pdf.js';
 
-//const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-// Configure PDF.js for Node environment
-//const pdfjsWorkerPath = path.join(__dirname, '../node_modules/pdfjs-dist/legacy/build/pdf.worker.js');
-pdfjsLib.GlobalWorkerOptions.workerSrc = path.join(__dirname, '../node_modules/pdfjs-dist/legacy/build/pdf.worker.js');
-
-//pdfjs.GlobalWorkerOptions.workerSrc = pdfjsWorkerPath;
-// Helper function to create canvas
-async function createCanvas(width, height) {
-  const { createCanvas } = await import('canvas');
-  return createCanvas(width, height);
-}
-
-async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
-  console.log(`Before processing PDF`);
-
-  try {
-    // Get file buffer from the uploaded file
-    const fileBuffer = fs.readFileSync(fileUploadPath);
-
-    // Load the PDF document using the file buffer
-    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(fileBuffer) }).promise;
-    // Calculate dimensions
-    const width = Math.round(2550 * 0.5);  // 1275
-    const height = Math.round(3300 * 0.5); // 1650
-    const scale = width / 612; // standard PDF width
-
-    // Process each page
-    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-      const page = await pdf.getPage(pageNum);
-
-      // Set up canvas
-      const canvas = await createCanvas(width, height);
-      const context = canvas.getContext('2d');
-
-      // Scale viewport
-      const viewport = page.getViewport({ scale });
-
-      // Render page
-      await page.render({
-        canvasContext: context,
-        viewport
-      }).promise;
-
-      // Save image
-      const imagePath = path.join(imagesUploadsDir, `untitled.${pageNum}.png`);
-      fs.writeFileSync(imagePath, canvas.toBuffer('image/png'));
-
-      console.log(`Processed page ${pageNum}`);
-    }
-
-    console.log(`After processing PDF`);
-
-
-  } catch (error) {
-    console.error('Error in PDF conversion:', error);
-    throw error;
-  }
-}
-
-//const __filename = fileURLToPath(import.meta.url);
-//const __dirname = dirname(__filename);
 
 dotenv.config();
 
@@ -177,23 +111,18 @@ app.post('/api/convert-pdf', async (req, res) => {
   fs.mkdirSync(imagesUploadsDir, { recursive: true });
 
   console.log(`Before call fromPath`);
-  console.log(fileUploadPath);
-  //const convert = fromPath(fileUploadPath, {
-  //  width: Math.round(2550 * 0.5),
-  //  height: Math.round(3300 * 0.5),
-  //  density: Math.round(330 * 0.75),
-  //  savePath: imagesUploadsDir,
-  //});
-
-  console.log(`Before PDF conversion`);
-  const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
-  console.log(`After PDF conversion`);
+  const convert = fromPath(fileUploadPath, {
+    width: Math.round(2550 * 0.5),
+    height: Math.round(3300 * 0.5),
+    density: Math.round(330 * 0.75),
+    savePath: imagesUploadsDir,
+  });
   console.log(`After call fromPath`);
 
-
-
-
-  if (result) { // changed condition to check result of convertPdfToImages
+  if (convert?.bulk) {
+    console.log(`Before call convert.bulk`);
+    await convert.bulk(-1);
+    console.log(`After call convert.bulk`);
 
     console.log(`Success, return new path`, `/${path.join('uploads', randomDir)}`);
     res.json({
@@ -288,7 +217,7 @@ app.get(/.*/, (req, res) => {
   res.sendFile(path.resolve(__dirname, '..', 'build', 'index.html'));
 });
 
-app.listen(port, '0.0.0.0', () => {
+app.listen(port, () => {
   setDefaultConfig();
-  console.log(`Server is running at http://0.0.0.0:${port}`);
+  console.log(`Server is running at http://localhost:${port}`);
 });
