@@ -1,21 +1,42 @@
 
-modules = ["nodejs-20", "web", "bash", "pkgs.graphicsmagick", "pkgs.imagemagick"]
-run = "npm run start"
+run = "npm start"
+hidden = [".config", "package-lock.json"]
+
+[packager]
+language = "nodejs"
+  [packager.features]
+  packageSearch = true
+  guessImports = true
+  enabledForHosting = false
+
+[env]
+XDG_CONFIG_HOME = "$REPL_HOME/.config"
 
 [nix]
-channel = "stable-24_05"
+channel = "stable-22_11"
 
 [deployment]
+build = ["sh", "-c", "npm run build"]
 run = ["sh", "-c", "npm run start"]
+deploymentTarget = "cloudrun"
+
+[languages]
+
+[languages.javascript]
+pattern = "**/{*.js,*.jsx,*.ts,*.tsx}"
+
+[languages.javascript.languageServer]
+start = "typescript-language-server --stdio"
 
 [[ports]]
 localPort = 3000
-externalPort = 3000
-
-[[ports]]
-localPort = 3001
-externalPort = 3001
-
-[[ports]]
-localPort = 4000
 externalPort = 80
+
+[packages]
+libcairo2-dev = "*"
+libjpeg-dev = "*"
+libpango1.0-dev = "*"
+libgif-dev = "*"
+librsvg2-dev = "*"
+build-essential = "*"
+uuid-dev = "*"
