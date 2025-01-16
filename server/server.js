@@ -7,15 +7,13 @@ import path, { dirname } from 'path';
 import { fromPath } from 'pdf2pic';
 import { fileURLToPath } from 'url';
 import * as pdfjs from 'pdfjs-dist';
-const pdfjsLib = require('pdfjs-dist');
+import pkg from 'pdfjs-dist';
+const { getDocument } = pkg;
 
-// Set worker
-//pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
-// Helper function to create canvas (needs node-canvas package)
+// Helper function to create canvas
 function createCanvas(width, height) {
-  const { createCanvas } = require('canvas');
-  const canvas = createCanvas(width, height);
-  return canvas;
+  const canvas = await import('canvas');
+  return canvas.createCanvas(width, height);
 }
 
 async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
@@ -28,7 +26,7 @@ async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
   const data = await fs.readFile(fileUploadPath);
 
   // Load the PDF document
-  const pdf = await pdfjsLib.getDocument({ data }).promise;
+  const pdf = await getDocument({ data }).promise;
 
   // Calculate dimensions (matching your original specs)
   const width = Math.round(2550 * 0.5);  // 1275
