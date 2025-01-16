@@ -8,16 +8,18 @@ import path, { dirname } from 'path';
 import { fromPath } from 'pdf2pic';
 import { fileURLToPath } from 'url';
 import * as pdfjs from 'pdfjs-dist';
-import { getDocument } from 'pdfjs-dist';
+//import { getDocument } from 'pdfjs-dist';
 //import { createCanvas } from 'canvas';
-
+import pdfjsLib from 'pdfjs-dist/legacy/build/pdf.js';
 
 //const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 // Configure PDF.js for Node environment
-const pdfjsWorkerPath = path.join(__dirname, '../node_modules/pdfjs-dist/legacy/build/pdf.worker.js');
-pdfjs.GlobalWorkerOptions.workerSrc = pdfjsWorkerPath;
+//const pdfjsWorkerPath = path.join(__dirname, '../node_modules/pdfjs-dist/legacy/build/pdf.worker.js');
+pdfjsLib.GlobalWorkerOptions.workerSrc = path.join(__dirname, '../node_modules/pdfjs-dist/legacy/build/pdf.worker.js');
+
+//pdfjs.GlobalWorkerOptions.workerSrc = pdfjsWorkerPath;
 // Helper function to create canvas
 async function createCanvas(width, height) {
   const canvas = await import('canvas');
