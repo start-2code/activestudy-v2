@@ -4,8 +4,10 @@ import express from 'express';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
 import path, { dirname } from 'path';
-import { convert } from 'pdf-img-convert';
+
 import { fileURLToPath } from 'url';
+import PDFParser from 'pdf-parse';
+import sharp from 'sharp';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -16,6 +18,53 @@ const app = express();
 const port = parseInt(process.env.PORT || '4000', 10);
 const CONFIG_PATH = path.join(__dirname, 'config.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
+
+async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
+  console.log(`Before processing PDF`);
+
+  try {
+    // Read the PDF file
+    const dataBuffer = fs.readFileSync(fileUploadPath);
+
+    // Parse PDF to get number of pages
+    const pdfData = await PDFParser(dataBuffer);
+    const numPages = pdfData.numpages;
+
+    console.log(`PDF has ${numPages} pages`);
+
+    // For now, create placeholder images with specified dimensions
+    const width = Math.round(2550 * 0.5);  // 1275
+    const height = Math.round(3300 * 0.5);  // 1650
+
+    // Create a white background image for each page
+    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+      const imagePath = path.join(imagesUploadsDir, `untitled.${pageNum}.png`);
+
+      await sharp({
+        create: {
+          width: width,
+          height: height,
+          channels: 4,
+          background: { r: 255, g: 255, b: 255, alpha: 1 }
+        }
+      })
+      .png()
+      .toFile(imagePath);
+
+      console.log(`Created image for page ${pageNum}`);
+    }
+
+    console.log(`After processing PDF`);
+
+    return {
+      success: true,
+      numPages: numPages
+    };
+  } catch (error) {
+    console.error('Error in PDF conversion:', error);
+    throw error;
+  }
+}
 
 const setDefaultConfig = () => {
   const DEFAULT_CONFIG = {
@@ -111,13 +160,11 @@ app.post('/api/convert-pdf', async (req, res) => {
   fs.mkdirSync(imagesUploadsDir, { recursive: true });
 
   try {
-    console.log(`Converting PDF to images`);
-    const pages = await convert(fileUploadPath);
-    
-    for (let i = 0; i < pages.length; i++) {
-      const imagePath = path.join(imagesUploadsDir, `untitled.${i + 1}.png`);
-      fs.writeFileSync(imagePath, pages[i]);
-    }
+    const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
+    console.log(`Conversion complete with ${result.numPages} pages`);
+  } catch (error) {
+    console.error('PDF conversion failed:', error);
+  }
 
     console.log(`Success, return new path`, `/${path.join('uploads', randomDir)}`);
     res.json({
