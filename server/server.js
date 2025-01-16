@@ -22,8 +22,8 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = path.join(__dirname, '../node_modules/p
 //pdfjs.GlobalWorkerOptions.workerSrc = pdfjsWorkerPath;
 // Helper function to create canvas
 async function createCanvas(width, height) {
-  const canvas = await import('canvas');
-  return canvas.createCanvas(width, height);
+  const { createCanvas } = await import('canvas');
+  return createCanvas(width, height);
 }
 
 async function convertPdfToImages(fileUploadPath, imagesUploadsDir, file) {
