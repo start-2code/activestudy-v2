@@ -4,7 +4,7 @@ import express from 'express';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
 import path, { dirname } from 'path';
-import { fromPath } from 'pdf2pic';
+import convert from 'pdf-img-convert';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -110,28 +110,23 @@ app.post('/api/convert-pdf', async (req, res) => {
   const imagesUploadsDir = path.join(UPLOADS_DIR, randomDir, 'images');
   fs.mkdirSync(imagesUploadsDir, { recursive: true });
 
-  console.log(`Before call fromPath`);
-  const convert = fromPath(fileUploadPath, {
-    width: Math.round(2550 * 0.5),
-    height: Math.round(3300 * 0.5),
-    density: Math.round(330 * 0.75),
-    savePath: imagesUploadsDir,
-  });
-  console.log(`After call fromPath`);
-
-  if (convert?.bulk) {
-    console.log(`Before call convert.bulk`);
-    await convert.bulk(-1);
-    console.log(`After call convert.bulk`);
+  try {
+    console.log(`Converting PDF to images`);
+    const pages = await convert(fileUploadPath);
+    
+    for (let i = 0; i < pages.length; i++) {
+      const imagePath = path.join(imagesUploadsDir, `untitled.${i + 1}.png`);
+      fs.writeFileSync(imagePath, pages[i]);
+    }
 
     console.log(`Success, return new path`, `/${path.join('uploads', randomDir)}`);
     res.json({
       success: true,
       data: `/${path.join('uploads', randomDir)}`,
     });
-  } else {
-    console.log(`Fail, throw 400 error`);
-    res.status(400).json({ success: false });
+  } catch (error) {
+    console.error(`Conversion failed:`, error);
+    res.status(400).json({ success: false, error: error.message });
   }
 });
 
