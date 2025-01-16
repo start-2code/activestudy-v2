@@ -6,6 +6,61 @@ import fs from 'fs';
 import path, { dirname } from 'path';
 import { fromPath } from 'pdf2pic';
 import { fileURLToPath } from 'url';
+import * as pdfjs from 'pdfjs-dist';
+const pdfjsLib = require('pdfjs-dist');
+
+// Set worker
+//pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
+// Helper function to create canvas (needs node-canvas package)
+function createCanvas(width, height) {
+  const { createCanvas } = require('canvas');
+  const canvas = createCanvas(width, height);
+  return canvas;
+}
+
+async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
+  console.log(`Before processing PDF`);
+
+  // Set up the PDF.js worker
+  pdfjsLib.GlobalWorkerOptions.workerSrc = path.join(__dirname, 'node_modules/pdfjs-dist/build/pdf.worker.js');
+
+  // Read the PDF file
+  const data = await fs.readFile(fileUploadPath);
+
+  // Load the PDF document
+  const pdf = await pdfjsLib.getDocument({ data }).promise;
+
+  // Calculate dimensions (matching your original specs)
+  const width = Math.round(2550 * 0.5);  // 1275
+  const height = Math.round(3300 * 0.5); // 1650
+  const scale = width / 612; // assuming standard PDF width of 612 points
+
+  // Process each page
+  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+    const page = await pdf.getPage(pageNum);
+
+    // Set up canvas with desired dimensions
+    const canvas = createCanvas(width, height);
+    const context = canvas.getContext('2d');
+
+    // Scale viewport to match desired dimensions
+    const viewport = page.getViewport({ scale });
+
+    // Render page to canvas
+    await page.render({
+      canvasContext: context,
+      viewport
+    }).promise;
+
+    // Save the image
+    const imagePath = path.join(imagesUploadsDir, `untitled.${pageNum}.png`);
+    const buffer = canvas.toBuffer('image/png');
+    await fs.writeFile(imagePath, buffer);
+  }
+
+  console.log(`After processing PDF`);
+
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -119,6 +174,9 @@ app.post('/api/convert-pdf', async (req, res) => {
   });
   console.log(`After call fromPath`);
 
+
+
+  
   if (convert?.bulk) {
     console.log(`Before call convert.bulk`);
     await convert.bulk(-1);
