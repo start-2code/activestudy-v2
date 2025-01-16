@@ -19,20 +19,19 @@ async function createCanvas(width, height) {
 async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
   console.log(`Before processing PDF`);
 
-  // Set up the PDF.js worker
-  pdfjs.GlobalWorkerOptions.workerSrc = path.join(__dirname, '../node_modules/pdfjs-dist/build/pdf.worker.js');
+  // Set worker source
+  const workerSrc = path.join(process.cwd(), 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.js');
+  pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
 
   // Read the PDF file
   const data = await fsPromises.readFile(fileUploadPath);
-
-  // Create PDF loading task with buffer
-  const loadingTask = getDocument({
-    data: new Uint8Array(data),
-    verbosity: 0
-  });
-
+  
   // Load the PDF document
-  const pdf = await loadingTask.promise;
+  const pdf = await pdfjs.getDocument({
+    data: new Uint8Array(data),
+    verbosity: 0,
+    disableFontFace: true
+  }).promise;
 
   // Calculate dimensions
   const width = Math.round(2550 * 0.5);  // 1275
