@@ -163,12 +163,16 @@ app.post('/api/convert-pdf', async (req, res) => {
   fs.mkdirSync(imagesUploadsDir, { recursive: true });
 
   console.log(`Before call fromPath`);
-  const convert = fromPath(fileUploadPath, {
-    width: Math.round(2550 * 0.5),
-    height: Math.round(3300 * 0.5),
-    density: Math.round(330 * 0.75),
-    savePath: imagesUploadsDir,
-  });
+  //const convert = fromPath(fileUploadPath, {
+  //  width: Math.round(2550 * 0.5),
+  //  height: Math.round(3300 * 0.5),
+  //  density: Math.round(330 * 0.75),
+  //  savePath: imagesUploadsDir,
+  //});
+
+  console.log(`Before PDF conversion`);
+  const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
+  console.log(`After PDF conversion`);
   console.log(`After call fromPath`);
 
 
