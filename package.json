@@ -10,9 +10,6 @@
     "server": "nodemon --watch \"server/**\" --ext \"js\" --exec \"cross-env NODE_OPTIONS='--max_old_space_size=1536' node server/server.js\""
   },
   "dependencies": {
-    
-    "pdf-parse": "^1.1.1",
-    "sharp": "^0.32.1",
     "@emotion/react": "^11.11.0",
     "@emotion/styled": "^11.11.0",
     "@mui/icons-material": "^5.11.16",
@@ -34,6 +31,7 @@
     "mui-color-input": "^1.0.6",
     "mui-nested-menu": "^3.2.1",
     "nodemon": "^2.0.22",
+    "pdf-parse": "^1.1.1",
     "pdf2pic": "^2.2.0",
     "re-resizable": "^6.9.9",
     "react": "^18.2.0",
@@ -45,6 +43,7 @@
     "react-router-dom": "^6.11.2",
     "react-scripts": "5.0.1",
     "sass": "^1.62.1",
+    "sharp": "^0.32.1",
     "typescript": "^4.9.5",
     "use-debounce": "^10.0.3",
     "use-local-storage-state": "^18.3.3",
