@@ -10,7 +10,8 @@
     "server": "nodemon --watch \"server/**\" --ext \"js\" --exec \"cross-env NODE_OPTIONS='--max_old_space_size=1536' node server/server.js\""
   },
   "dependencies": {
-    "pdfjs-dist": "^4.0.269",
+    "pdfjs-dist": "2.16.105",
+    "canvas": "^2.11.2",
     "@emotion/react": "^11.11.0",
     "@emotion/styled": "^11.11.0",
     "@mui/icons-material": "^5.11.16",
