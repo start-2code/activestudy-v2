@@ -13,7 +13,7 @@ const __dirname = dirname(__filename);
 dotenv.config();
 
 const app = express();
-const port = parseInt(process.env.PORT || '4000', 10);
+const port = parseInt(process.env.PORT || '3000', 10);
 const CONFIG_PATH = path.join(__dirname, 'config.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 
@@ -217,7 +217,7 @@ app.get(/.*/, (req, res) => {
   res.sendFile(path.resolve(__dirname, '..', 'build', 'index.html'));
 });
 
-app.listen(port, () => {
+app.listen(port, '0.0.0.0', () => {
   setDefaultConfig();
-  console.log(`Server is running at http://localhost:${port}`);
+  console.log(`Server is running at http://0.0.0.0:${port}`);
 });
