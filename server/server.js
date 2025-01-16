@@ -26,12 +26,12 @@ async function createCanvas(width, height) {
   return createCanvas(width, height);
 }
 
-async function convertPdfToImages(fileUploadPath, imagesUploadsDir, file) {
+async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
   console.log(`Before processing PDF`);
 
   try {
     // Get file buffer from the uploaded file
-    const fileBuffer = file.data;
+    const fileBuffer = fs.readFileSync(fileUploadPath);
 
     // Load the PDF document using the file buffer
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(fileBuffer) }).promise;
@@ -177,6 +177,7 @@ app.post('/api/convert-pdf', async (req, res) => {
   fs.mkdirSync(imagesUploadsDir, { recursive: true });
 
   console.log(`Before call fromPath`);
+  console.log(fileUploadPath);
   //const convert = fromPath(fileUploadPath, {
   //  width: Math.round(2550 * 0.5),
   //  height: Math.round(3300 * 0.5),
@@ -185,7 +186,7 @@ app.post('/api/convert-pdf', async (req, res) => {
   //});
 
   console.log(`Before PDF conversion`);
-  const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir, file);
+  const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
   console.log(`After PDF conversion`);
   console.log(`After call fromPath`);
 
