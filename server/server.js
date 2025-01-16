@@ -6,9 +6,8 @@ import fs from 'fs';
 import path, { dirname } from 'path';
 import { fromPath } from 'pdf2pic';
 import { fileURLToPath } from 'url';
-import * as pdfjs from 'pdfjs-dist';
-import pkg from 'pdfjs-dist';
-const { getDocument } = pkg;
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.js';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.js';
 
 // Helper function to create canvas
 async function createCanvas(width, height) {
@@ -20,7 +19,7 @@ async function convertPdfToImages(fileUploadPath, imagesUploadsDir) {
   console.log(`Before processing PDF`);
 
   // Set up the PDF.js worker
-  pdfjsLib.GlobalWorkerOptions.workerSrc = path.join(__dirname, 'node_modules/pdfjs-dist/build/pdf.worker.js');
+  pdfjs.GlobalWorkerOptions.workerSrc = path.join(__dirname, '../node_modules/pdfjs-dist/legacy/build/pdf.worker.js');
 
   // Read the PDF file
   const data = await fs.readFile(fileUploadPath);
