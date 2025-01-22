@@ -110,7 +110,7 @@ app.post('/api/convert-pdf', async (req, res) => {
     const imagesUploadsDir = path.join(UPLOADS_DIR, randomDir, 'images');
     fs.mkdirSync(imagesUploadsDir, { recursive: true });
 
-    const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
+    //const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
     console.log(`Conversion complete with ${result.numPages} pages`);
 
     console.log(`Success, return new path`, `/${path.join('uploads', randomDir)}`);
