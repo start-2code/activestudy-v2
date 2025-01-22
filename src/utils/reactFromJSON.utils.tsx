@@ -1,4 +1,4 @@
-import { Box, Checkbox, FormGroup, Stack, TextField } from '@mui/material';
+import { Box, Checkbox, FormGroup, Stack, TextField, Select, MenuItem } from '@mui/material';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
@@ -422,6 +422,57 @@ export const getComponentMapping = ({
         onChange={(e: any) => markChecked?.(control, propIndex, !!e?.target?.checked)}
         control={<Control control={control} disabled={renderType === 'mini'} tabIndex={tabIndex} />}
       />
+    );
+  },
+  Select: ({
+    elemIndex,
+    tabIndex,
+    propKey,
+    propIndex,
+    _type,
+    className,
+    sx: { backgroundColor, pl, pr, pt, pb, ...sx },
+    children,
+    ...props
+  }: any) => {
+    const mappedChildren = useMemo(
+      () => mapPropsToChildren(children, { elemIndex, tabIndex }),
+      [children, elemIndex, tabIndex]
+    );
+
+    return (
+      <Select
+        key={propKey}
+        fullWidth
+        disabled={renderType === 'mini'}
+        className={clsx(className)}
+        sx={{ backgroundColor, pl, pr, pt, pb, ...sx }}
+        {...props}
+        onFocus={(e) => setSelectedComponentIndex?.(elemIndex)}
+        onChange={(e: any) => setTextValue?.(elemIndex, e.target.value)}
+      >
+        {mappedChildren}
+      </Select>
+    );
+  },
+  MenuItem: ({
+    elemIndex,
+    tabIndex,
+    propKey,
+    propIndex,
+    _type,
+    className,
+    children,
+    ...props
+  }: any) => {
+    return (
+      <MenuItem
+        key={propKey}
+        className={clsx(className)}
+        {...props}
+      >
+        {children}
+      </MenuItem>
     );
   },
   TextField: ({
