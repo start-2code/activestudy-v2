@@ -516,3 +516,29 @@ export const getComponentMapping = ({
     );
   },
 });
+export const draggableSelectTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1 } = {}): DraggableElement => ({
+  type: 'Draggable',
+  props: {
+    score: defaultScore,
+    correctAnswers: [],
+    position: { x, y },
+    children: {
+      type: 'FormControl',
+      props: {
+        fullWidth: true,
+        children: {
+          type: 'Select',
+          props: {
+            name: uuidv4(),
+            children: [
+              { type: 'MenuItem', props: { value: 'A', children: 'Option A' } },
+              { type: 'MenuItem', props: { value: 'B', children: 'Option B' } },
+              { type: 'MenuItem', props: { value: 'C', children: 'Option C' } }
+            ],
+            sx: { pl: 1, pt: 1, pr: 1, pb: 1, backgroundColor: '#ffffffff' }
+          }
+        }
+      }
+    }
+  }
+});

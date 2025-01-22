@@ -159,6 +159,19 @@ export default function SecondaryToolbar({ children, role, settings, patchSettin
                   },
                   disabled: isLoading,
                 },
+                {
+                  icon: <TextFieldsIcon />,
+                  label: 'Select Menu',
+                  onClick: () => {
+                    addToArray(
+                      [selectedSlideIndex],
+                      undefined,
+                      draggableSelectTemplate({ defaultScore: settings?.defaultScore })
+                    );
+                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                  },
+                  disabled: isLoading,
+                },
               ]}
             />
           </>
