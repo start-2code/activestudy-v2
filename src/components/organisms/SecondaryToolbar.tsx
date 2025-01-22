@@ -16,6 +16,7 @@ import {
   draggableDoubleTextAreaTemplate,
   draggableRadioGroupTemplate,
   draggableTextAreaTemplate,
+  draggableSelectTemplate,
 } from '../../utils/reactFromJSON.utils';
 import MenuButton from '../atoms/MenuButton';
 
