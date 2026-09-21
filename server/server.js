@@ -10,6 +10,7 @@ import fileUpload from 'express-fileupload';
 import fs from 'fs';
 import os from 'os';
 import path, { dirname } from 'path';
+import sharp from 'sharp';
 import { fileURLToPath } from 'url';
 import { promisify } from 'util';
 
@@ -326,21 +327,27 @@ app.post('/api/complete-pdf-review', requireAuth, requireTeacher, async (req, re
   const activityId = `${Date.now()}_${getRandomSalt()}`;
 
   try {
+    const normalizedImages = await Promise.all(
+      session.imageNames.map(async (name) => ({
+        name,
+        data: await sharp(uploadedByName.get(name).data)
+          .png({ compressionLevel: 9, palette: true, quality: 90 })
+          .toBuffer(),
+      })),
+    );
+
     await createActivity({
       id: activityId,
       pdfName: session.pdfName,
       pdfData: fs.readFileSync(path.join(session.directory, session.pdfName)),
-      imageFiles: session.imageNames.map((name) => ({
-        name,
-        data: uploadedByName.get(name).data,
-      })),
+      imageFiles: normalizedImages,
     });
 
     removePdfReviewSession(sessionId);
     res.json({ success: true, data: `/${path.join('uploads', activityId)}` });
   } catch (error) {
     console.error('Unable to save reviewed PDF activity:', error);
-    res.status(400).json({ success: false, error: error.message });
+    res.status(502).json({ success: false, error: 'Unable to save the reviewed activity. Please try again.' });
   }
 });
 

@@ -45,7 +45,11 @@ const driveRequest = async (requestPath, options = {}) => {
     }
 
     const details = await response.text();
-    throw new Error(`Google Drive request failed (${response.status}): ${details || response.statusText}`);
+    const safeDetails =
+      details.length <= 500 && /^[\x20-\x7E\s]*$/.test(details) ? details.trim() : response.statusText;
+    throw new Error(
+      `Google Drive request failed (${response.status})${safeDetails ? `: ${safeDetails}` : ''}`,
+    );
   }
 };
 

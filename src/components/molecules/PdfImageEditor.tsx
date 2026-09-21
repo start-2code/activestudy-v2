@@ -7,6 +7,8 @@ import RotateLeftIcon from '@mui/icons-material/RotateLeft';
 import RotateRightIcon from '@mui/icons-material/RotateRight';
 import TextFieldsIcon from '@mui/icons-material/TextFields';
 import UndoIcon from '@mui/icons-material/Undo';
+import ZoomInIcon from '@mui/icons-material/ZoomIn';
+import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import {
   Box,
   Button,
@@ -157,6 +159,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
   const [inkColor, setInkColor] = useState('#d32f2f');
   const [exportError, setExportError] = useState<string | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
+  const [zoom, setZoom] = useState(100);
   const currentState = pageStates[currentIndex];
   const currentImage = images[currentIndex];
 
@@ -211,7 +214,12 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
 
   const getDisplayPoint = (event: PointerEvent<HTMLDivElement>) => {
     const bounds = canvasRef.current?.getBoundingClientRect();
-    return bounds ? { x: event.clientX - bounds.left, y: event.clientY - bounds.top } : null;
+    return bounds
+      ? {
+          x: Math.max(0, Math.min(bounds.width, event.clientX - bounds.left)),
+          y: Math.max(0, Math.min(bounds.height, event.clientY - bounds.top)),
+        }
+      : null;
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -418,6 +426,43 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
             </IconButton>
           </Tooltip>
           <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+          <Tooltip title="Zoom out">
+            <span>
+              <IconButton
+                aria-label="Zoom out"
+                onClick={() => setZoom((value) => Math.max(50, value - 25))}
+                disabled={zoom <= 50}
+              >
+                <ZoomOutIcon />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Slider
+            aria-label="Page zoom"
+            min={50}
+            max={200}
+            step={10}
+            value={zoom}
+            onChange={(_, value) => setZoom(value as number)}
+            valueLabelDisplay="auto"
+            valueLabelFormat={(value) => `${value}%`}
+            sx={{ width: 130 }}
+          />
+          <Tooltip title="Zoom in">
+            <span>
+              <IconButton
+                aria-label="Zoom in"
+                onClick={() => setZoom((value) => Math.min(200, value + 25))}
+                disabled={zoom >= 200}
+              >
+                <ZoomInIcon />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Typography variant="body2" sx={{ minWidth: 42 }}>
+            {zoom}%
+          </Typography>
+          <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
           <FormControlLabel
             control={<Switch checked={showOriginal} onChange={(event) => setShowOriginal(event.target.checked)} />}
             label="Compare original"
@@ -427,13 +472,22 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
         {tool === 'crop' ? (
           <Stack direction="row" gap={1} alignItems="center">
             <Typography variant="body2">Drag over the page to select the crop area.</Typography>
-            <Button variant="contained" size="small" disabled={!cropSelection} onClick={applyCrop}>
+            <Button
+              variant="contained"
+              size="small"
+              disabled={!cropSelection || cropSelection.width < 10 || cropSelection.height < 10}
+              onClick={applyCrop}
+            >
               Apply crop
             </Button>
             <Button size="small" onClick={() => setTool('none')}>
               Cancel
             </Button>
           </Stack>
+        ) : currentState.crop ? (
+          <Typography variant="body2" color="success.main" role="status">
+            Crop applied. Select Crop again to replace it.
+          </Typography>
         ) : null}
 
         <Stack direction={{ xs: 'column', md: 'row' }} gap={2} alignItems="center">
@@ -465,12 +519,20 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
           </Box>
         </Stack>
 
-        <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', textAlign: 'center', bgcolor: 'grey.100', p: 2 }}>
-          <Box sx={{ display: 'inline-block', maxWidth: '100%', position: 'relative', lineHeight: 0 }}>
+        <Box sx={{ flex: 1, minHeight: 240, maxHeight: '58vh', overflow: 'auto', bgcolor: 'grey.100', p: 2 }}>
+          <Box
+            sx={{
+              width: `${zoom}%`,
+              minWidth: `${zoom}%`,
+              position: 'relative',
+              lineHeight: 0,
+              mx: zoom <= 100 ? 'auto' : 0,
+            }}
+          >
             <canvas
               ref={canvasRef}
               aria-label={`Editable PDF page ${currentIndex + 1}`}
-              style={{ display: 'block', maxWidth: '100%', maxHeight: '58vh', width: 'auto', height: 'auto' }}
+              style={{ display: 'block', width: '100%', height: 'auto' }}
             />
             <Box
               onPointerDown={handlePointerDown}

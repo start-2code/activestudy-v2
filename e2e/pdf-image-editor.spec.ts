@@ -36,9 +36,31 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
 
   await expect(page.getByRole('dialog', { name: 'Review and edit PDF pages' })).toBeVisible();
   await expect(page.getByText('worksheet.pdf · Page 1 of 1')).toBeVisible();
-  await expect(page.getByLabel('Editable PDF page 1')).toBeVisible();
+  const canvas = page.getByLabel('Editable PDF page 1');
+  await expect(canvas).toBeVisible();
 
   await page.getByRole('button', { name: 'Rotate right' }).click();
+  const initialBounds = await canvas.boundingBox();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(async () => (await canvas.boundingBox())?.width || 0).toBeGreaterThan(initialBounds?.width || 0);
+
+  const widthBeforeCrop = await canvas.evaluate((element) => (element as HTMLCanvasElement).width);
+  await page.getByRole('button', { name: 'Crop' }).click();
+  const cropBounds = await canvas.boundingBox();
+  if (!cropBounds) {
+    throw new Error('Editable canvas is not visible');
+  }
+  await page.mouse.move(cropBounds.x + cropBounds.width * 0.2, cropBounds.y + cropBounds.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(cropBounds.x + cropBounds.width * 0.8, cropBounds.y + cropBounds.height * 0.8);
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Apply crop' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Crop applied');
+  await expect
+    .poll(async () => canvas.evaluate((element) => (element as HTMLCanvasElement).width))
+    .toBeLessThan(widthBeforeCrop);
+
   await page.getByLabel('Compare original').check();
   await page.getByLabel('Compare original').uncheck();
 
