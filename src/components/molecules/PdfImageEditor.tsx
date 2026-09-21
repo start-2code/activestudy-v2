@@ -214,6 +214,14 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     objectX: number;
     objectY: number;
   } | null>(null);
+  const imageResizeRef = useRef<{
+    id: string;
+    pointerX: number;
+    startWidth: number;
+    aspectRatio: number;
+    x: number;
+    y: number;
+  } | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [pageStates, setPageStates] = useState<PageState[]>(() => images.map(initialPageState));
   const [tool, setTool] = useState<Tool>('none');
@@ -413,7 +421,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
           }));
           setSelectedObjectId(id);
           setTool('none');
-          setPasteMessage('Image pasted. Drag it to reposition or use the rotate controls.');
+          setPasteMessage('Image pasted. Drag it to reposition or use the corner handle to resize.');
         } catch {
           setPasteMessage('Unable to load the pasted image.');
         }
@@ -465,16 +473,59 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     };
   };
 
+  const handleImageResizePointerDown = (
+    event: PointerEvent<HTMLSpanElement>,
+    annotation: Extract<Annotation, { type: 'image' }>
+  ) => {
+    if (showOriginal || tool !== 'none' || !isGeometryReady) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedObjectId(annotation.id);
+    objectDragRef.current = null;
+    imageResizeRef.current = {
+      id: annotation.id,
+      pointerX: event.clientX,
+      startWidth: annotation.width,
+      aspectRatio: annotation.width / annotation.height,
+      x: annotation.x,
+      y: annotation.y,
+    };
+  };
+
   useEffect(() => {
     const handlePointerMove = (rawEvent: Event) => {
       const event = rawEvent as MouseEvent;
-      const drag = objectDragRef.current;
       const canvas = canvasRef.current;
-      if (!drag || !canvas) {
+      if (!canvas) {
         return;
       }
 
       const bounds = canvas.getBoundingClientRect();
+      const resize = imageResizeRef.current;
+      if (resize) {
+        const widthDelta = ((event.clientX - resize.pointerX) / bounds.width) * canvas.width;
+        const maxWidth = Math.min(canvas.width - resize.x, (canvas.height - resize.y) * resize.aspectRatio);
+        const width = Math.max(40, Math.min(maxWidth, resize.startWidth + widthDelta));
+
+        updateCurrentState((state) => ({
+          ...state,
+          annotations: state.annotations.map((annotation) =>
+            annotation.type === 'image' && annotation.id === resize.id
+              ? { ...annotation, width, height: width / resize.aspectRatio }
+              : annotation
+          ),
+        }));
+        return;
+      }
+
+      const drag = objectDragRef.current;
+      if (!drag) {
+        return;
+      }
+
       const x = drag.objectX + ((event.clientX - drag.pointerX) / bounds.width) * canvas.width;
       const y = drag.objectY + ((event.clientY - drag.pointerY) / bounds.height) * canvas.height;
 
@@ -490,6 +541,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     };
     const handlePointerUp = () => {
       objectDragRef.current = null;
+      imageResizeRef.current = null;
     };
 
     window.addEventListener('pointermove', handlePointerMove);
@@ -653,23 +705,23 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
 
       <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center">
-          <Tooltip title="Rotate selected object left">
+          <Tooltip title="Rotate selected text left">
             <span>
               <IconButton
-                aria-label="Rotate selected object left"
+                aria-label="Rotate selected text left"
                 onClick={() => rotateSelectedObject(-15)}
-                disabled={showOriginal || !selectedObject || !isGeometryReady}
+                disabled={showOriginal || selectedObject?.type !== 'text' || !isGeometryReady}
               >
                 <RotateLeftIcon />
               </IconButton>
             </span>
           </Tooltip>
-          <Tooltip title="Rotate selected object right">
+          <Tooltip title="Rotate selected text right">
             <span>
               <IconButton
-                aria-label="Rotate selected object right"
+                aria-label="Rotate selected text right"
                 onClick={() => rotateSelectedObject(15)}
-                disabled={showOriginal || !selectedObject || !isGeometryReady}
+                disabled={showOriginal || selectedObject?.type !== 'text' || !isGeometryReady}
               >
                 <RotateRightIcon />
               </IconButton>
@@ -927,25 +979,36 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
                   }}
                 >
                   {annotation.type === 'image' ? (
-                    <svg
-                      viewBox={`0 0 ${annotation.width} ${annotation.height}`}
-                      aria-hidden="true"
-                      style={{
-                        display: 'block',
-                        width: '100%',
-                        height: '100%',
-                        overflow: 'visible',
-                        pointerEvents: 'none',
-                      }}
-                    >
-                      <image
-                        href={annotation.src}
-                        width={annotation.width}
-                        height={annotation.height}
-                        transform={`rotate(${annotation.rotation} ${annotation.width / 2} ${annotation.height / 2})`}
-                        preserveAspectRatio="none"
+                    <>
+                      <Box
+                        component="img"
+                        src={annotation.src}
+                        alt=""
+                        draggable={false}
+                        sx={{ display: 'block', width: '100%', height: '100%', pointerEvents: 'none' }}
                       />
-                    </svg>
+                      {isSelected ? (
+                        <Box
+                          component="span"
+                          aria-label="Resize pasted image"
+                          onPointerDown={(event) => handleImageResizePointerDown(event, annotation)}
+                          sx={{
+                            position: 'absolute',
+                            right: -8,
+                            bottom: -8,
+                            width: 16,
+                            height: 16,
+                            border: '2px solid white',
+                            borderRadius: '50%',
+                            bgcolor: 'primary.main',
+                            boxShadow: 1,
+                            cursor: 'nwse-resize',
+                            pointerEvents: 'auto',
+                            touchAction: 'none',
+                          }}
+                        />
+                      ) : null}
+                    </>
                   ) : (
                     <Box
                       component="span"

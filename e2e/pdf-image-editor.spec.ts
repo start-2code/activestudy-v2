@@ -104,7 +104,7 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
     left: getComputedStyle(element).left,
     top: getComputedStyle(element).top,
   }));
-  await page.getByRole('button', { name: 'Rotate selected object right' }).click();
+  await page.getByRole('button', { name: 'Rotate selected text right' }).click();
   await expect(textObject.locator('span')).toHaveCSS('transform', /matrix/);
   await expect
     .poll(() =>
@@ -149,7 +149,7 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
     window.dispatchEvent(pasteEvent);
   });
 
-  await expect(page.getByText('Image pasted. Drag it to reposition or use the rotate controls.')).toBeVisible();
+  await expect(page.getByText('Image pasted. Drag it to reposition or use the corner handle to resize.')).toBeVisible();
   const pastedImage = page.getByRole('button', { name: 'Pasted image, selected' });
   await expect(pastedImage).toBeVisible();
   await pastedImage.scrollIntoViewIfNeeded();
@@ -167,28 +167,35 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
   await expect
     .poll(() => pastedImage.evaluate((element) => parseFloat(getComputedStyle(element).left)))
     .toBeGreaterThan(imageLeft);
-  const imagePositionBeforeRotation = await pastedImage.evaluate((element) => ({
-    left: getComputedStyle(element).left,
-    top: getComputedStyle(element).top,
-  }));
-  await page.getByRole('button', { name: 'Rotate selected object left' }).click();
-  await expect(pastedImage.locator('image')).toHaveAttribute('transform', /^rotate\(-15 /);
-  await expect
-    .poll(() =>
-      pastedImage.evaluate((element) => ({
-        left: getComputedStyle(element).left,
-        top: getComputedStyle(element).top,
-      }))
-    )
-    .toEqual(imagePositionBeforeRotation);
-  const rotatedImagePreview = await sharp(await pastedImage.screenshot()).removeAlpha().raw().toBuffer({
+  await expect(page.getByRole('button', { name: 'Rotate selected text left' })).toBeDisabled();
+  const resizeHandle = page.getByLabel('Resize pasted image');
+  await expect(resizeHandle).toBeVisible();
+  await resizeHandle.scrollIntoViewIfNeeded();
+  const resizeHandleBounds = await resizeHandle.boundingBox();
+  const imageWidthBeforeResize = (await pastedImage.boundingBox())?.width || 0;
+  if (!resizeHandleBounds) {
+    throw new Error('Pasted image resize handle is not visible');
+  }
+  await page.mouse.move(
+    resizeHandleBounds.x + resizeHandleBounds.width / 2,
+    resizeHandleBounds.y + resizeHandleBounds.height / 2
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    resizeHandleBounds.x + resizeHandleBounds.width / 2 + 50,
+    resizeHandleBounds.y + resizeHandleBounds.height / 2 + 30,
+    { steps: 5 }
+  );
+  await page.mouse.up();
+  await expect.poll(async () => (await pastedImage.boundingBox())?.width || 0).toBeGreaterThan(imageWidthBeforeResize);
+  const resizedImagePreview = await sharp(await pastedImage.screenshot()).removeAlpha().raw().toBuffer({
     resolveWithObject: true,
   });
   let greenPreviewPixels = 0;
-  for (let offset = 0; offset < rotatedImagePreview.data.length; offset += rotatedImagePreview.info.channels) {
-    const red = rotatedImagePreview.data[offset];
-    const green = rotatedImagePreview.data[offset + 1];
-    const blue = rotatedImagePreview.data[offset + 2];
+  for (let offset = 0; offset < resizedImagePreview.data.length; offset += resizedImagePreview.info.channels) {
+    const red = resizedImagePreview.data[offset];
+    const green = resizedImagePreview.data[offset + 1];
+    const blue = resizedImagePreview.data[offset + 2];
     if (green > 140 && green > red * 2 && green > blue * 1.5) {
       greenPreviewPixels++;
     }
