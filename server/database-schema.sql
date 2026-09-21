@@ -17,3 +17,16 @@ CREATE TABLE IF NOT EXISTS student_activity_results (
 
 CREATE INDEX IF NOT EXISTS student_activity_results_user_id_idx
   ON student_activity_results (user_id);
+
+CREATE TABLE IF NOT EXISTS activity_assignments (
+  activity_id TEXT NOT NULL,
+  student_user_id TEXT NOT NULL,
+  teacher_user_id TEXT NOT NULL,
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  due_at TIMESTAMPTZ,
+  started_at TIMESTAMPTZ,
+  PRIMARY KEY (activity_id, student_user_id)
+);
+
+CREATE INDEX IF NOT EXISTS activity_assignments_student_user_id_idx
+  ON activity_assignments (student_user_id);

@@ -1,6 +1,6 @@
 import { Divider } from '@mui/material';
 import Grid from '@mui/material/Unstable_Grid2';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import useEndpoint from '../../hooks/useEndpoint';
@@ -9,7 +9,14 @@ import { UploadsResponseData } from '../../types';
 import { templateIdToDateString } from '../../utils/primitives';
 import ErrorOrLoading from '../atoms/ErrorOrLoading';
 import FileUpload from '../atoms/FileUpload';
+import AssignmentDialog from '../molecules/AssignmentDialog';
 import UploadsList from '../molecules/UploadsList';
+
+interface Student {
+  id: string;
+  name: string;
+  email: string | null;
+}
 
 export default function HomePage() {
   const { data, error, isLoading, call: fetchUploads } = useEndpoint<UploadsResponseData>('/api/uploads', {
@@ -17,6 +24,8 @@ export default function HomePage() {
   });
   const navigate = useNavigate();
   const { role } = useRole();
+  const [assignmentActivityId, setAssignmentActivityId] = useState<string | null>(null);
+  const students = useEndpoint<{ success: boolean; data: Student[] }>('/api/students');
   const {
     call: deleteUpload,
     error: deleteError,
@@ -26,6 +35,14 @@ export default function HomePage() {
   });
 
   const uploads = data?.data;
+
+  useEffect(() => {
+    if (role === 'teacher') {
+      students.call().catch(() => undefined);
+    }
+    // useEndpoint returns a new wrapper object on each render; role is the intended trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role]);
   const dirsList = uploads?.map(({ dir, files }) => {
     return {
       label: `${dir}, ${templateIdToDateString(dir)}`,
@@ -55,12 +72,16 @@ export default function HomePage() {
       <Grid xs={12}>
         <h3>{role === 'teacher' ? 'Uploads' : 'Assignments'}</h3>
 
-        <ErrorOrLoading error={error || deleteError} isLoading={isLoading || isDeleting} />
+        <ErrorOrLoading
+          error={error || deleteError || students.error}
+          isLoading={isLoading || isDeleting || students.isLoading}
+        />
 
         {dirsList ? (
           <UploadsList
             list={dirsList}
             canDelete={role === 'teacher'}
+            onAssign={(url) => setAssignmentActivityId(url.split('/').pop() || null)}
             isDeleting={isDeleting}
             onDelete={async (url) => {
               const id = url.split('/').pop();
@@ -75,6 +96,13 @@ export default function HomePage() {
           />
         ) : null}
       </Grid>
+      {role === 'teacher' ? (
+        <AssignmentDialog
+          activityId={assignmentActivityId}
+          students={students.data?.data || []}
+          onClose={() => setAssignmentActivityId(null)}
+        />
+      ) : null}
     </Grid>
   );
 }

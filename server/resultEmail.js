@@ -257,3 +257,41 @@ export const sendResultEmail = async (email) => {
 
   return response.json();
 };
+
+export const sendAssignmentEmail = async ({
+  recipient,
+  studentName,
+  activityId,
+  activityUrl,
+  dueAt,
+}) => {
+  const dueLine = dueAt
+    ? `Due: ${new Date(dueAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`
+    : 'Due: No due date';
+  const rawMessage = [
+    `To: ${recipient}`,
+    `Subject: ${encodeHeader(`ActiveStudy assignment: ${activityId}`)}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: 8bit',
+    '',
+    `Hello ${toPrintableText(studentName)},`,
+    '',
+    `You have been assigned the ActiveStudy activity "${toPrintableText(activityId)}".`,
+    dueLine,
+    '',
+    `Open assignment: ${activityUrl}`,
+    '',
+  ].join('\r\n');
+  const connectors = new ReplitConnectors();
+  const response = await connectors.proxy(GMAIL_CONNECTOR, '/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    body: { raw: Buffer.from(rawMessage, 'utf8').toString('base64url') },
+  });
+
+  if (!response.ok) {
+    const details = await response.text();
+    throw new Error(`Gmail assignment send failed (${response.status})${details ? `: ${details.slice(0, 300)}` : ''}`);
+  }
+  return response.json();
+};

@@ -90,3 +90,8 @@ outputType = "webview"
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 180000
+
+[userenv]
+
+[userenv.shared]
+APP_BASE_URL = "https://activeforms.replit.app"

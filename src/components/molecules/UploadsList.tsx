@@ -1,5 +1,6 @@
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import FolderIcon from '@mui/icons-material/Folder';
+import PersonAddAltIcon from '@mui/icons-material/PersonAddAlt';
 import {
   Button,
   Dialog,
@@ -26,9 +27,10 @@ interface Props {
   canDelete?: boolean;
   isDeleting?: boolean;
   onDelete?: (url: string) => Promise<void>;
+  onAssign?: (url: string) => void;
 }
 
-export default function UploadsList({ list, canDelete = false, isDeleting = false, onDelete }: Props) {
+export default function UploadsList({ list, canDelete = false, isDeleting = false, onDelete, onAssign }: Props) {
   const [deletingUrl, setDeletingUrl] = useState<string | null>(null);
   const [deletedUrls, setDeletedUrls] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<{ label: string; url: string } | null>(null);
@@ -68,6 +70,20 @@ export default function UploadsList({ list, canDelete = false, isDeleting = fals
               <ListItemText primary={`${label}, ${filesCount} page(s)`} />
             </ListItemButton>
           </NavLink>
+          {canDelete ? (
+            <IconButton
+              edge="end"
+              aria-label={`Assign ${label}`}
+              title="Assign to students"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onAssign?.(url);
+              }}
+            >
+              <PersonAddAltIcon />
+            </IconButton>
+          ) : null}
           {canDelete ? (
             <IconButton
               edge="end"

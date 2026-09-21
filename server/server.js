@@ -18,9 +18,14 @@ import { requireStudent, requireTeacher } from './authorization.js';
 import { getComponents, saveComponents } from './componentStorage.js';
 import {
   deleteStoredActivityData,
+  getActivityAssignments,
+  getAssignedActivityIds,
   getStoredActivityResults,
   getStoredStudentResult,
+  isStudentAssigned,
+  markAssignmentStarted,
   renameStoredActivityData,
+  replaceActivityAssignments,
   upsertStoredStudentResult,
 } from './database.js';
 import {
@@ -37,7 +42,7 @@ import {
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from './middlewares/clerkProxyMiddleware.js';
-import { buildCompletedActivityImages, sendResultEmail } from './resultEmail.js';
+import { buildCompletedActivityImages, sendAssignmentEmail, sendResultEmail } from './resultEmail.js';
 import { getPrimaryEmailAddress, getStudentDisplayName } from './studentIdentity.js';
 import { calculateStudentResult } from './studentResults.js';
 
@@ -109,6 +114,37 @@ const requireAuth = async (req, res, next) => {
   }
 };
 
+const ensureActivityAccess = async (req, res, activityId, { markStarted = false } = {}) => {
+  if (req.userRole === 'teacher') {
+    return true;
+  }
+  const assigned = await isStudentAssigned(activityId, req.userId);
+  if (!assigned) {
+    res.status(403).json({ success: false, error: 'This activity has not been assigned to you' });
+    return false;
+  }
+  if (markStarted) {
+    await markAssignmentStarted(activityId, req.userId);
+  }
+  return true;
+};
+
+const getRegisteredStudents = async () => {
+  const students = [];
+  let offset = 0;
+  const limit = 100;
+
+  while (true) {
+    const page = await clerkClient.users.getUserList({ limit, offset, orderBy: '+created_at' });
+    students.push(...page.data.filter((user) => user.privateMetadata?.role === 'student'));
+    if (page.data.length < limit || offset + limit >= page.totalCount) {
+      break;
+    }
+    offset += limit;
+  }
+  return students;
+};
+
 const getRandomSalt = () => (Math.random() + 1).toString(36).substring(7);
 
 const convertPdfToImages = async (filePath, outputDir) => {
@@ -149,6 +185,9 @@ app.use(express.static('build'));
 
 app.get('/dir/uploads/:id/images/:fileName', requireAuth, async (req, res) => {
   try {
+    if (!(await ensureActivityAccess(req, res, req.params.id))) {
+      return;
+    }
     const file = await getActivityFile({
       activityId: req.params.id,
       fileName: req.params.fileName,
@@ -165,6 +204,108 @@ app.get('/dir/uploads/:id/images/:fileName', requireAuth, async (req, res) => {
   } catch (error) {
     console.error('Unable to read image from Google Drive', error);
     res.status(502).json({ success: false, error: 'Unable to read image storage' });
+  }
+});
+
+app.get('/api/students', requireAuth, requireTeacher, async (_req, res) => {
+  try {
+    const students = await getRegisteredStudents();
+    res.json({
+      success: true,
+      data: students.map((student) => ({
+        id: student.id,
+        name: getStudentDisplayName(student),
+        email: getPrimaryEmailAddress(student),
+      })),
+    });
+  } catch (error) {
+    console.error('Unable to list registered students', error);
+    res.status(502).json({ success: false, error: 'Unable to list students' });
+  }
+});
+
+app.get('/api/assignments/:id', requireAuth, requireTeacher, async (req, res) => {
+  try {
+    const assignments = await getActivityAssignments(req.params.id);
+    res.json({
+      success: true,
+      data: assignments.map((assignment) => ({
+        studentId: assignment.student_user_id,
+        assignedAt: assignment.assigned_at,
+        dueAt: assignment.due_at,
+        startedAt: assignment.started_at,
+        completedAt: assignment.completed_at,
+        score: assignment.score,
+        totalScore: assignment.total_score,
+        status: assignment.completed_at ? 'completed' : assignment.started_at ? 'in_progress' : 'not_started',
+      })),
+    });
+  } catch (error) {
+    console.error('Unable to read activity assignments', error);
+    res.status(502).json({ success: false, error: 'Unable to read assignments' });
+  }
+});
+
+app.post('/api/assignments/:id', requireAuth, requireTeacher, async (req, res) => {
+  const studentIds = [...new Set(Array.isArray(req.body?.studentIds) ? req.body.studentIds : [])];
+  const dueAt = req.body?.dueAt || null;
+
+  if (studentIds.some((studentId) => typeof studentId !== 'string') || studentIds.length > 100) {
+    res.status(400).json({ success: false, error: 'Invalid student selection' });
+    return;
+  }
+  if (dueAt && Number.isNaN(Date.parse(dueAt))) {
+    res.status(400).json({ success: false, error: 'Invalid due date' });
+    return;
+  }
+
+  try {
+    const registeredStudents = await getRegisteredStudents();
+    const studentsById = new Map(registeredStudents.map((student) => [student.id, student]));
+    if (studentIds.some((studentId) => !studentsById.has(studentId))) {
+      res.status(400).json({ success: false, error: 'One or more selected students are unavailable' });
+      return;
+    }
+
+    await replaceActivityAssignments({
+      activityId: req.params.id,
+      teacherUserId: req.userId,
+      studentUserIds: studentIds,
+      dueAt,
+    });
+
+    const appBaseUrl = process.env.APP_BASE_URL;
+    const emailResults = appBaseUrl
+      ? await Promise.allSettled(
+          studentIds.map((studentId) => {
+            const student = studentsById.get(studentId);
+            const recipient = getPrimaryEmailAddress(student);
+            if (!recipient) {
+              throw new Error('Student email unavailable');
+            }
+            return sendAssignmentEmail({
+              recipient,
+              studentName: getStudentDisplayName(student),
+              activityId: req.params.id,
+              activityUrl: `${appBaseUrl.replace(/\/$/, '')}/uploads/${encodeURIComponent(req.params.id)}`,
+              dueAt,
+            });
+          }),
+        )
+      : [];
+    const emailsSent = emailResults.filter(({ status }) => status === 'fulfilled').length;
+
+    res.json({
+      success: true,
+      data: { assignedCount: studentIds.length, emailsSent },
+      warning:
+        emailsSent < studentIds.length
+          ? 'Assignments were saved, but one or more notification emails could not be sent.'
+          : null,
+    });
+  } catch (error) {
+    console.error('Unable to assign activity', error);
+    res.status(502).json({ success: false, error: 'Unable to assign this activity' });
   }
 });
 
@@ -358,7 +499,15 @@ app.get('/api/uploads', requireAuth, async (req, res) => {
 
   try {
     const uploads = await listActivities();
-    res.json({ success: true, data: uploads });
+    if (req.userRole === 'teacher') {
+      res.json({ success: true, data: uploads });
+      return;
+    }
+    const assignedActivityIds = new Set(await getAssignedActivityIds(req.userId));
+    res.json({
+      success: true,
+      data: uploads.filter(({ dir }) => assignedActivityIds.has(path.posix.basename(dir))),
+    });
   } catch (error) {
     console.error('Unable to list Google Drive uploads', error);
     res.status(502).json({ success: false, error: 'Unable to read upload storage' });
@@ -439,6 +588,9 @@ app.get('/api/components/:id', requireAuth, async (req, res) => {
   console.log(`POST /api/uploads/${id || ''}`);
 
   try {
+    if (!(await ensureActivityAccess(req, res, id, { markStarted: true }))) {
+      return;
+    }
     const result = await getComponents(id);
     res.json({ success: true, data: result.components });
   } catch (error) {
@@ -469,6 +621,9 @@ app.post('/api/components/:id', requireAuth, requireTeacher, async (req, res) =>
 
 app.get('/api/results/:id', requireAuth, requireStudent, async (req, res) => {
   try {
+    if (!(await ensureActivityAccess(req, res, req.params.id))) {
+      return;
+    }
     const result = await getStoredStudentResult(req.params.id, req.userId);
     res.json({ success: true, data: result });
   } catch (error) {
@@ -512,6 +667,9 @@ app.post('/api/results/:id', requireAuth, requireStudent, async (req, res) => {
   }
 
   try {
+    if (!(await ensureActivityAccess(req, res, req.params.id))) {
+      return;
+    }
     const configuration = await getComponents(req.params.id);
     if (!configuration.activityFound) {
       res.status(404).json({ success: false, error: 'Activity not found' });
