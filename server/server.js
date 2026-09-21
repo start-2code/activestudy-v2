@@ -1,5 +1,7 @@
 
 import bodyParser from 'body-parser';
+import { clerkClient, clerkMiddleware, getAuth } from '@clerk/express';
+import { publishableKeyFromHost } from '@clerk/shared/keys';
 import { execFile } from 'child_process';
 import dotenv from 'dotenv';
 import express from 'express';
@@ -8,6 +10,12 @@ import fs from 'fs';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { promisify } from 'util';
+import {
+  CLERK_PROXY_PATH,
+  clerkProxyMiddleware,
+  getClerkProxyHost,
+} from './middlewares/clerkProxyMiddleware.js';
+import { requireTeacher } from './authorization.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -20,8 +28,16 @@ const CONFIG_PATH = path.join(__dirname, 'config.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 const execFileAsync = promisify(execFile);
 
+app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
-
+app.use(
+  clerkMiddleware((req) => ({
+    publishableKey: publishableKeyFromHost(
+      getClerkProxyHost(req) ?? '',
+      process.env.CLERK_PUBLISHABLE_KEY,
+    ),
+  })),
+);
 const setDefaultConfig = () => {
   const DEFAULT_CONFIG = {
     disable_teacher: false,
@@ -35,6 +51,37 @@ const setDefaultConfig = () => {
 };
 
 const getConfig = () => JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+
+const getOrCreateRole = async (userId) => {
+  const user = await clerkClient.users.getUser(userId);
+  const existingRole = user.privateMetadata?.role;
+  if (existingRole === 'teacher' || existingRole === 'student') {
+    return existingRole;
+  }
+
+  const firstPage = await clerkClient.users.getUserList({ limit: 1, orderBy: '+created_at' });
+  const role = firstPage.data[0]?.id === userId ? 'teacher' : 'student';
+  await clerkClient.users.updateUserMetadata(userId, {
+    privateMetadata: { ...user.privateMetadata, role },
+  });
+  return role;
+};
+
+const requireAuth = async (req, res, next) => {
+  const auth = getAuth(req);
+  const userId = auth?.sessionClaims?.userId || auth?.userId;
+  if (!userId) {
+    return res.status(401).json({ success: false, error: 'Sign in required' });
+  }
+  try {
+    req.userId = userId;
+    req.userRole = await getOrCreateRole(userId);
+    next();
+  } catch (error) {
+    console.error('Unable to resolve user role', error);
+    res.status(500).json({ success: false, error: 'Unable to verify account role' });
+  }
+};
 
 const getRandomSalt = () => (Math.random() + 1).toString(36).substring(7);
 
@@ -53,6 +100,14 @@ app.use(fileUpload());
 app.use(express.static('build'));
 app.use('/dir/uploads', express.static('server/uploads'));
 
+app.get('/api/auth-config', (_req, res) => {
+  res.json({ publishableKey: process.env.CLERK_PUBLISHABLE_KEY });
+});
+
+app.get('/api/me', requireAuth, (req, res) => {
+  res.json({ success: true, data: { role: req.userRole } });
+});
+
 app.post('/api/config', async (req, res) => {
   console.log(`GET /api/config`);
   const config = getConfig();
@@ -68,7 +123,7 @@ app.post('/api/config', async (req, res) => {
   res.json(config);
 });
 
-app.post('/api/convert-pdf', async (req, res) => {
+app.post('/api/convert-pdf', requireAuth, requireTeacher, async (req, res) => {
   console.log(`POST /api/convert-pdf`);
 
   const host = req.headers.host;
@@ -135,7 +190,7 @@ app.post('/api/convert-pdf', async (req, res) => {
   }
 });
 
-app.get('/api/uploads', async (req, res) => {
+app.get('/api/uploads', requireAuth, async (req, res) => {
   console.log(`GET /api/uploads`);
 
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -152,15 +207,10 @@ app.get('/api/uploads', async (req, res) => {
   res.json({ success: true, data: uploads });
 });
 
-app.delete('/api/uploads/:id', async (req, res) => {
+app.delete('/api/uploads/:id', requireAuth, requireTeacher, async (req, res) => {
   const { id } = req.params;
 
   console.log(`DELETE /api/uploads/${id || ''}`);
-
-  if (req.headers['x-user-role'] !== 'teacher') {
-    res.status(403).json({ success: false, error: 'Only teachers can delete uploads' });
-    return;
-  }
 
   if (!id || path.basename(id) !== id || id.includes('..')) {
     res.status(400).json({ success: false, error: 'Invalid upload ID' });
@@ -179,7 +229,7 @@ app.delete('/api/uploads/:id', async (req, res) => {
   res.json({ success: true });
 });
 
-app.post('/api/uploads/:id', async (req, res) => {
+app.post('/api/uploads/:id', requireAuth, requireTeacher, async (req, res) => {
   const id = req?.params?.id;
   const nextId = req?.body?.nextId;
 
@@ -204,7 +254,7 @@ app.post('/api/uploads/:id', async (req, res) => {
   res.json({ success: true });
 });
 
-app.get('/api/components/:id', async (req, res) => {
+app.get('/api/components/:id', requireAuth, async (req, res) => {
   const id = req?.params?.id;
 
   console.log(`POST /api/uploads/${id || ''}`);
@@ -221,7 +271,7 @@ app.get('/api/components/:id', async (req, res) => {
   res.json({ success: true, data: components });
 });
 
-app.post('/api/components/:id', async (req, res) => {
+app.post('/api/components/:id', requireAuth, requireTeacher, async (req, res) => {
   const id = req?.params?.id;
 
   console.log(`POST /api/uploads/${id || ''}`);

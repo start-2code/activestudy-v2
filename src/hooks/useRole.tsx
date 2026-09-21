@@ -1,31 +1,20 @@
-import { createContext, useContext, useMemo } from 'react';
-import useLocalStorageState from 'use-local-storage-state';
+import { createContext, useContext } from 'react';
 
 import { Role } from '../types';
-import useConfig from './useConfig';
+import useEndpoint from './useEndpoint';
 
 interface RoleContextType {
   role: Role;
-  setRole?: (value: any) => void;
+  isLoading?: boolean;
 }
 
 const RoleContext = createContext<RoleContextType>({
-  role: 'teacher',
+  role: 'student',
 });
 
 export const RoleProvider = ({ children }: { children: any }) => {
-  const config = useConfig();
-
-  const [role, setRole] = useLocalStorageState<Role>('role', {
-    defaultValue: 'teacher',
-  });
-
-  const value = useMemo(() => {
-    return {
-      role: config && !config?.disable_teacher ? role : 'student',
-      setRole,
-    };
-  }, [config, role, setRole]);
+  const { data, isLoading } = useEndpoint<{ data: { role: Role } }>('/api/me', { callOnInit: true });
+  const value = { role: data?.data?.role || 'student', isLoading };
 
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 };

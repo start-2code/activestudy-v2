@@ -1,17 +1,12 @@
+import { useClerk } from '@clerk/react';
 import HomeIcon from '@mui/icons-material/Home';
-import { AppBar, Box, Container, IconButton, Toolbar } from '@mui/material';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
-import MenuItem from '@mui/material/MenuItem';
-import Select, { SelectChangeEvent } from '@mui/material/Select';
+import { AppBar, Box, Button, Chip, Container, IconButton, Toolbar } from '@mui/material';
 import Grid from '@mui/material/Unstable_Grid2';
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 
-import useConfig from '../../hooks/useConfig';
 import usePageName from '../../hooks/usePageName';
 import useRole from '../../hooks/useRole';
-import { Role } from '../../types';
 import EditableActivityName from './EditableActivityName';
 
 interface Props {
@@ -19,8 +14,8 @@ interface Props {
 }
 
 export default function AppFrame({ children }: Props) {
-  const config = useConfig();
-  const { role, setRole } = useRole();
+  const { role } = useRole();
+  const { signOut } = useClerk();
   const { pagePrefix, pageName } = usePageName();
 
   return (
@@ -44,22 +39,10 @@ export default function AppFrame({ children }: Props) {
               </Grid>
 
               <Grid xs={6} display="flex" justifyContent="end" gap={2} alignItems="center">
-                {config && !config?.disable_teacher && role ? (
-                  <FormControl size="small">
-                    <InputLabel>User Role</InputLabel>
-                    <Select
-                      value={role}
-                      label="User Role"
-                      onChange={(event: SelectChangeEvent) => {
-                        setRole && setRole(event?.target?.value as Role);
-                      }}
-                      size="small"
-                    >
-                      <MenuItem value="teacher">Teacher</MenuItem>
-                      <MenuItem value="student">Student</MenuItem>
-                    </Select>
-                  </FormControl>
-                ) : null}
+                <Chip label={role === 'teacher' ? 'Teacher' : 'Student'} sx={{ bgcolor: 'white' }} />
+                <Button color="inherit" onClick={() => signOut({ redirectUrl: '/sign-in' })}>
+                  Sign out
+                </Button>
               </Grid>
             </Grid>
           </Container>

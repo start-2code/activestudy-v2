@@ -21,7 +21,6 @@ export default function HomePage() {
     isLoading: isDeleting,
   } = useEndpoint('/api/uploads', {
     method: 'DELETE',
-    headers: { 'X-User-Role': role },
   });
 
   const uploads = data?.data;
