@@ -130,8 +130,8 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
 
   await page.evaluate(async () => {
     const canvas = document.createElement('canvas');
-    canvas.width = 80;
-    canvas.height = 40;
+    canvas.width = 1200;
+    canvas.height = 800;
     const context = canvas.getContext('2d');
     if (!context) {
       throw new Error('Canvas is unavailable');
@@ -144,7 +144,9 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
     const image = new File([blob], 'clipboard-image.png', { type: 'image/png' });
     const clipboardData = new DataTransfer();
     clipboardData.items.add(image);
-    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData }));
+    const pasteEvent = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(pasteEvent, 'clipboardData', { value: clipboardData });
+    window.dispatchEvent(pasteEvent);
   });
 
   await expect(page.getByText('Image pasted. Drag it to reposition or use the rotate controls.')).toBeVisible();
@@ -170,7 +172,7 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
     top: getComputedStyle(element).top,
   }));
   await page.getByRole('button', { name: 'Rotate selected object left' }).click();
-  await expect(pastedImage.locator('img')).toHaveCSS('transform', /matrix/);
+  await expect(pastedImage.locator('image')).toHaveAttribute('transform', /^rotate\(-15 /);
   await expect
     .poll(() =>
       pastedImage.evaluate((element) => ({

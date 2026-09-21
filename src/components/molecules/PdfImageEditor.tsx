@@ -927,20 +927,25 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
                   }}
                 >
                   {annotation.type === 'image' ? (
-                    <Box
-                      component="img"
-                      src={annotation.src}
-                      alt=""
-                      draggable={false}
-                      sx={{
+                    <svg
+                      viewBox={`0 0 ${annotation.width} ${annotation.height}`}
+                      aria-hidden="true"
+                      style={{
                         display: 'block',
                         width: '100%',
                         height: '100%',
-                        transform: `rotate(${annotation.rotation}deg)`,
-                        transformOrigin: 'center',
+                        overflow: 'visible',
                         pointerEvents: 'none',
                       }}
-                    />
+                    >
+                      <image
+                        href={annotation.src}
+                        width={annotation.width}
+                        height={annotation.height}
+                        transform={`rotate(${annotation.rotation} ${annotation.width / 2} ${annotation.height / 2})`}
+                        preserveAspectRatio="none"
+                      />
+                    </svg>
                   ) : (
                     <Box
                       component="span"
