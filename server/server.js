@@ -1,21 +1,33 @@
 
-import bodyParser from 'body-parser';
 import { clerkClient, clerkMiddleware, getAuth } from '@clerk/express';
 import { publishableKeyFromHost } from '@clerk/shared/keys';
+import bodyParser from 'body-parser';
 import { execFile } from 'child_process';
 import dotenv from 'dotenv';
 import express from 'express';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
+import os from 'os';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { promisify } from 'util';
+
+import { requireTeacher } from './authorization.js';
+import {
+  createActivity,
+  deleteActivity,
+  getActivityFile,
+  getComponents,
+  listActivities,
+  migrateLocalUploads,
+  renameActivity,
+  saveComponents,
+} from './googleDriveStorage.js';
 import {
   CLERK_PROXY_PATH,
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from './middlewares/clerkProxyMiddleware.js';
-import { requireTeacher } from './authorization.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -98,7 +110,27 @@ const convertPdfToImages = async (filePath, outputDir) => {
 app.use(bodyParser.json());
 app.use(fileUpload());
 app.use(express.static('build'));
-app.use('/dir/uploads', express.static('server/uploads'));
+
+app.get('/dir/uploads/:id/images/:fileName', requireAuth, async (req, res) => {
+  try {
+    const file = await getActivityFile({
+      activityId: req.params.id,
+      fileName: req.params.fileName,
+    });
+
+    if (!file) {
+      res.status(404).json({ success: false, error: 'Image not found' });
+      return;
+    }
+
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.send(file.data);
+  } catch (error) {
+    console.error('Unable to read image from Google Drive', error);
+    res.status(502).json({ success: false, error: 'Unable to read image storage' });
+  }
+});
 
 app.get('/api/auth-config', (_req, res) => {
   res.json({ publishableKey: process.env.CLERK_PUBLISHABLE_KEY });
@@ -152,13 +184,14 @@ app.post('/api/convert-pdf', requireAuth, requireTeacher, async (req, res) => {
 
   const timestamp = Date.now();
   const randomDir = `${timestamp}_${getRandomSalt()}`;
-  const currentUploadsDir = path.join(UPLOADS_DIR, randomDir);
+  const currentUploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'activestudy-'));
 
   console.log(`Create uploads dir with random sub-dir`);
   console.log(`currentUploadsDir: `, currentUploadsDir);
   fs.mkdirSync(currentUploadsDir, { recursive: true });
 
-   const fileUploadPath = path.join(currentUploadsDir, path.basename(file.name));
+  const safeFileName = path.basename(file.name);
+  const fileUploadPath = path.join(currentUploadsDir, safeFileName);
 
   try {
     console.log(`Move uploaded file to uploads dir`);
@@ -173,11 +206,21 @@ app.post('/api/convert-pdf', requireAuth, requireTeacher, async (req, res) => {
     });
 
     console.log(`Create dir for images`);
-    const imagesUploadsDir = path.join(UPLOADS_DIR, randomDir, 'images');
+    const imagesUploadsDir = path.join(currentUploadsDir, 'images');
     fs.mkdirSync(imagesUploadsDir, { recursive: true });
 
     const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
     console.log(`Conversion complete with ${result.length} pages`);
+
+    await createActivity({
+      id: randomDir,
+      pdfName: safeFileName,
+      pdfData: fs.readFileSync(fileUploadPath),
+      imageFiles: result.map((name) => ({
+        name,
+        data: fs.readFileSync(path.join(imagesUploadsDir, name)),
+      })),
+    });
 
     console.log(`Success, return new path`, `/${path.join('uploads', randomDir)}`);
     res.json({
@@ -187,24 +230,21 @@ app.post('/api/convert-pdf', requireAuth, requireTeacher, async (req, res) => {
   } catch (error) {
     console.error(`Conversion failed:`, error);
     res.status(400).json({ success: false, error: error.message });
+  } finally {
+    fs.rmSync(currentUploadsDir, { recursive: true, force: true });
   }
 });
 
 app.get('/api/uploads', requireAuth, async (req, res) => {
   console.log(`GET /api/uploads`);
 
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-
-  const uploads = fs.readdirSync(UPLOADS_DIR).map((dirName) => {
-    return {
-      dir: path.join('uploads', dirName),
-      files: fs
-        .readdirSync(path.join(UPLOADS_DIR, dirName, 'images'))
-        .map((innerImage) => `/dir/${path.join('uploads', dirName, 'images', innerImage)}`),
-    };
-  });
-
-  res.json({ success: true, data: uploads });
+  try {
+    const uploads = await listActivities();
+    res.json({ success: true, data: uploads });
+  } catch (error) {
+    console.error('Unable to list Google Drive uploads', error);
+    res.status(502).json({ success: false, error: 'Unable to read upload storage' });
+  }
 });
 
 app.delete('/api/uploads/:id', requireAuth, requireTeacher, async (req, res) => {
@@ -217,16 +257,17 @@ app.delete('/api/uploads/:id', requireAuth, requireTeacher, async (req, res) => 
     return;
   }
 
-  const uploadPath = path.join(UPLOADS_DIR, id);
-
-  if (!fs.existsSync(uploadPath)) {
-    res.status(404).json({ success: false, error: 'Upload not found' });
-    return;
+  try {
+    const deleted = await deleteActivity(id);
+    if (!deleted) {
+      res.status(404).json({ success: false, error: 'Upload not found' });
+      return;
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Unable to delete Google Drive upload', error);
+    res.status(502).json({ success: false, error: 'Unable to update upload storage' });
   }
-
-  fs.rmSync(uploadPath, { recursive: true, force: true });
-
-  res.json({ success: true });
 });
 
 app.post('/api/uploads/:id', requireAuth, requireTeacher, async (req, res) => {
@@ -240,18 +281,36 @@ app.post('/api/uploads/:id', requireAuth, requireTeacher, async (req, res) => {
     return;
   }
 
-  const oldDirPath = path.join(UPLOADS_DIR, id);
-  const newDirPath = path.join(UPLOADS_DIR, nextId);
-
-  if (fs.existsSync(newDirPath)) {
-    res.status(400).json({ success: false, error: 'Activity with this name already exists' });
+  if (
+    path.basename(id) !== id ||
+    path.basename(nextId) !== nextId ||
+    id.includes('..') ||
+    nextId.includes('..') ||
+    nextId.trim().length === 0 ||
+    nextId.trim().length > 50
+  ) {
+    res.status(400).json({ success: false, error: 'Invalid activity name' });
     return;
   }
 
-  fs.mkdirSync(oldDirPath, { recursive: true });
-  fs.renameSync(oldDirPath, newDirPath);
+  try {
+    const result = await renameActivity(id, nextId.trim());
 
-  res.json({ success: true });
+    if (!result.found) {
+      res.status(404).json({ success: false, error: 'Upload not found' });
+      return;
+    }
+
+    if (result.conflict) {
+      res.status(400).json({ success: false, error: 'Activity with this name already exists' });
+      return;
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Unable to rename Google Drive upload', error);
+    res.status(502).json({ success: false, error: 'Unable to update upload storage' });
+  }
 });
 
 app.get('/api/components/:id', requireAuth, async (req, res) => {
@@ -259,16 +318,13 @@ app.get('/api/components/:id', requireAuth, async (req, res) => {
 
   console.log(`POST /api/uploads/${id || ''}`);
 
-  const componentsPath = path.join(UPLOADS_DIR, id, 'components.json');
-
-  if (!fs.existsSync(componentsPath)) {
-    res.json({ success: true, data: [[]] });
-    return;
+  try {
+    const result = await getComponents(id);
+    res.json({ success: true, data: result.components });
+  } catch (error) {
+    console.error('Unable to read components from Google Drive', error);
+    res.status(502).json({ success: false, error: 'Unable to read activity data' });
   }
-
-  const components = JSON.parse(fs.readFileSync(componentsPath, 'utf8') || '[[]]');
-
-  res.json({ success: true, data: components });
 });
 
 app.post('/api/components/:id', requireAuth, requireTeacher, async (req, res) => {
@@ -276,25 +332,41 @@ app.post('/api/components/:id', requireAuth, requireTeacher, async (req, res) =>
 
   console.log(`POST /api/uploads/${id || ''}`);
 
-  const currentUploadsDir = path.join(UPLOADS_DIR, id);
-
-  if (!fs.existsSync(currentUploadsDir)) {
-    res.status(400).json({ success: false, error: 'Uploads directory with provided ID is not found' });
-    return;
-  }
-
   const components = req?.body || [];
 
-  fs.writeFileSync(path.join(currentUploadsDir, 'components.json'), JSON.stringify(components, null, 2), 'utf8');
-
-  res.json({ success: true });
+  try {
+    const saved = await saveComponents(id, components);
+    if (!saved) {
+      res.status(400).json({ success: false, error: 'Uploads directory with provided ID is not found' });
+      return;
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Unable to save components to Google Drive', error);
+    res.status(502).json({ success: false, error: 'Unable to save activity data' });
+  }
 });
 
 app.get(/.*/, (req, res) => {
   res.sendFile(path.resolve(__dirname, '..', 'build', 'index.html'));
 });
 
-app.listen(port, () => {
+const startServer = async () => {
   setDefaultConfig();
-  console.log(`Server is running at http://0.0.0.0:${port}`);
+
+  const migration = await migrateLocalUploads(UPLOADS_DIR);
+  if (migration.migrated || migration.skipped) {
+    console.log(
+      `Google Drive migration complete: ${migration.migrated} migrated, ${migration.skipped} already present`,
+    );
+  }
+
+  app.listen(port, () => {
+    console.log(`Server is running at http://0.0.0.0:${port}`);
+  });
+};
+
+startServer().catch((error) => {
+  console.error('Unable to initialize Google Drive storage', error);
+  process.exit(1);
 });
