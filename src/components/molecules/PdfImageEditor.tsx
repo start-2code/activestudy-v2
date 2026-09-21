@@ -143,6 +143,7 @@ const canvasToBlob = (canvas: HTMLCanvasElement) =>
 export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, onSave }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isDrawingRef = useRef(false);
+  const isSelectingRef = useRef(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [pageStates, setPageStates] = useState<PageState[]>(() => images.map(initialPageState));
   const [tool, setTool] = useState<Tool>('none');
@@ -222,6 +223,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
 
     if (tool === 'erase') {
       const point = getDisplayPoint(event);
+      isSelectingRef.current = true;
       setSelectionStart(point);
       setSelectionEnd(point);
       return;
@@ -254,7 +256,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (tool === 'erase' && selectionStart) {
+    if (tool === 'erase' && isSelectingRef.current && selectionStart) {
       setSelectionEnd(getDisplayPoint(event));
       return;
     }
@@ -281,8 +283,16 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     });
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (tool === 'erase' && isSelectingRef.current) {
+      setSelectionEnd(getDisplayPoint(event));
+      isSelectingRef.current = false;
+    }
+
     isDrawingRef.current = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
 
   const cropSelection = useMemo(() => {
@@ -319,12 +329,14 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     }));
     setSelectionStart(null);
     setSelectionEnd(null);
+    isSelectingRef.current = false;
     setTool('none');
   };
 
   const chooseEraseTool = () => {
     setSelectionStart(null);
     setSelectionEnd(null);
+    isSelectingRef.current = false;
     setTool('erase');
   };
 
@@ -332,6 +344,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     updateCurrentState((state) => ({ ...state, rotation: state.rotation + degrees }));
     setSelectionStart(null);
     setSelectionEnd(null);
+    isSelectingRef.current = false;
   };
 
   const saveImages = async () => {
