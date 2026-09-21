@@ -199,6 +199,38 @@ test('student can choose an option from a select menu', async ({ page }) => {
   await expect(select).toHaveText('Option B');
 });
 
+test('teacher can rename, add, and delete select menu options', async ({ page }) => {
+  await mockActivity(page, 'teacher');
+  await page.goto(`/uploads/${activityId}`);
+
+  const canvas = page.getByTestId('activity-canvas');
+  const select = canvas.locator('[role="button"][tabindex="1"]');
+  await page.waitForTimeout(1100);
+  await select
+    .locator('xpath=ancestor::div[contains(@class, "Resizable")][1]/parent::div')
+    .dispatchEvent('dblclick');
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Options', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Option 1' })).toHaveValue('Option A');
+  await expect(dialog.getByRole('textbox', { name: 'Option 2' })).toHaveValue('Option B');
+
+  await dialog.getByRole('textbox', { name: 'Option 1' }).fill('Red');
+  await dialog.getByRole('button', { name: 'Add option after 2' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Option 3' })).toHaveValue('Option 3');
+  await dialog.getByRole('textbox', { name: 'Option 3' }).fill('Blue');
+  await dialog.getByRole('button', { name: 'Delete option 2' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Option 1' })).toHaveValue('Red');
+  await expect(dialog.getByRole('textbox', { name: 'Option 2' })).toHaveValue('Blue');
+
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'View as student' }).click();
+  await select.click();
+  await expect(page.getByRole('option', { name: 'Red' })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Blue' })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Option B' })).toHaveCount(0);
+});
+
 test('teacher tab-order edits are saved and survive a reload', async ({ page }) => {
   const getPersistedComponents = await mockActivity(page, 'teacher');
   await page.goto(`/uploads/${activityId}`);

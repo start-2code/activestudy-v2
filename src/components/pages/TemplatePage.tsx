@@ -489,35 +489,42 @@ export default function TemplatePage() {
     return [selectedSlideIndex, selectedComponentIndex, 'props', 'children', 'props'];
   }, [selectedComponentIndex, selectedSlideIndex]);
 
+  const isSelectElement = getComponents([...subComponentPropsPath, 'children', 'type']) === 'Select';
+  const editableComponentPropsPath = useMemo(
+    () => (isSelectElement ? [...subComponentPropsPath, 'children', 'props'] : subComponentPropsPath),
+    [isSelectElement, subComponentPropsPath]
+  );
   const controlsListPath = useMemo(() => {
-    return [...subComponentPropsPath, 'children'];
-  }, [subComponentPropsPath]);
+    return isSelectElement
+      ? [...subComponentPropsPath, 'children', 'props', 'children']
+      : [...subComponentPropsPath, 'children'];
+  }, [isSelectElement, subComponentPropsPath]);
 
   const setDims = useCallback(
     (index: number, { width, height }: { width: number | 'auto'; height: number | 'auto' }) => {
-      if (getComponents(subComponentPropsPath)) {
-        patchComponents([...subComponentPropsPath, 'sx', 'width'], width);
-        patchComponents([...subComponentPropsPath, 'sx', 'height'], height);
+      if (getComponents(editableComponentPropsPath)) {
+        patchComponents([...editableComponentPropsPath, 'sx', 'width'], width);
+        patchComponents([...editableComponentPropsPath, 'sx', 'height'], height);
         return;
       }
     },
-    [getComponents, patchComponents, subComponentPropsPath]
+    [editableComponentPropsPath, getComponents, patchComponents]
   );
 
   const zoom = useMemo(() => {
-    if (getComponents(controlsListPath)) {
+    if (!isSelectElement && getComponents(controlsListPath)) {
       return Math.round((getComponents([...controlsListPath, 0, 'props', 'sx', 'zoom']) || 1) * 100);
     }
 
-    return Math.round((getComponents([...subComponentPropsPath, 'sx', 'zoom']) || 1) * 100);
-  }, [controlsListPath, getComponents, subComponentPropsPath]);
+    return Math.round((getComponents([...editableComponentPropsPath, 'sx', 'zoom']) || 1) * 100);
+  }, [controlsListPath, editableComponentPropsPath, getComponents, isSelectElement]);
 
   const setZoom = useCallback(
     (index: number, zoom: number) => {
       const elemCount = getComponents(controlsListPath)?.length;
 
-      if (elemCount === undefined) {
-        patchComponents([...subComponentPropsPath, 'sx', 'zoom'], zoom);
+      if (elemCount === undefined || isSelectElement) {
+        patchComponents([...editableComponentPropsPath, 'sx', 'zoom'], zoom);
         return;
       }
 
@@ -525,7 +532,7 @@ export default function TemplatePage() {
         patchComponents([...controlsListPath, i, 'props', 'sx', 'zoom'], zoom);
       }
     },
-    [controlsListPath, getComponents, patchComponents, subComponentPropsPath]
+    [controlsListPath, editableComponentPropsPath, getComponents, isSelectElement, patchComponents]
   );
 
   const componentMappingMini = useMemo(() => {
@@ -1045,7 +1052,7 @@ export default function TemplatePage() {
                   />
                 </Grid>
 
-                {Array.isArray(getComponents(controlsListPath)) ? (
+                {Array.isArray(getComponents(controlsListPath)) && !isSelectElement ? (
                   <>
                     <Grid xs={6}>
                       <AppTextField
@@ -1089,20 +1096,41 @@ export default function TemplatePage() {
                     </Grid>
 
                     <Grid xs={12}>
-                      <Typography>Labels</Typography>
+                      <Typography>{isSelectElement ? 'Options' : 'Labels'}</Typography>
                     </Grid>
                     <Grid xs={12} display="flex" flexDirection="column" gap={1}>
                       {getComponents(controlsListPath)?.map((elem: Record<string, any>, i: number, elements: any[]) => (
                         <Box display="flex" flexDirection="row" gap={1} alignItems="center" key={i}>
-                          <AppTextField {...getToolbarElemProps([...controlsListPath, i, 'props', 'label'])} />
+                          <AppTextField
+                            inputProps={{ 'aria-label': `${isSelectElement ? 'Option' : 'Label'} ${i + 1}` }}
+                            {...getToolbarElemProps([
+                              ...controlsListPath,
+                              i,
+                              'props',
+                              isSelectElement ? 'children' : 'label',
+                            ])}
+                          />
 
                           {elements.length > 1 ? (
                             <IconButton
                               size="small"
                               color="error"
+                              aria-label={`Delete ${isSelectElement ? 'option' : 'label'} ${i + 1}`}
                               onClick={() => {
+                                const removedValue = getComponents([...controlsListPath, i, 'props', 'value']);
                                 removeFromArray(controlsListPath, i);
-                                reassignControlValuesDebounced(controlsListPath);
+                                if (isSelectElement) {
+                                  const selectValuePath = [...editableComponentPropsPath, 'value'];
+                                  if (getComponents(selectValuePath) === removedValue) {
+                                    patchComponents(selectValuePath, '');
+                                    patchComponents(
+                                      [selectedSlideIndex, selectedComponentIndex, 'props', 'correctAnswers'],
+                                      []
+                                    );
+                                  }
+                                } else {
+                                  reassignControlValuesDebounced(controlsListPath);
+                                }
                               }}
                             >
                               <RemoveIcon fontSize="small" />
@@ -1112,9 +1140,20 @@ export default function TemplatePage() {
                           <IconButton
                             size="small"
                             color="success"
+                            aria-label={`Add ${isSelectElement ? 'option' : 'label'} after ${i + 1}`}
                             onClick={() => {
-                              addToArray(controlsListPath, i);
-                              reassignControlValuesDebounced(controlsListPath);
+                              if (isSelectElement) {
+                                addToArray(controlsListPath, i + 1, {
+                                  type: 'MenuItem',
+                                  props: {
+                                    value: `option-${Date.now()}-${elements.length + 1}`,
+                                    children: `Option ${elements.length + 1}`,
+                                  },
+                                });
+                              } else {
+                                addToArray(controlsListPath, i);
+                                reassignControlValuesDebounced(controlsListPath);
+                              }
                             }}
                           >
                             <AddIcon fontSize="small" />
