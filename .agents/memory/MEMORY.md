@@ -1,1 +1,2 @@
 - [CRA test-build cache isolation](cra-test-build-cache.md) — test-only React builds can contaminate the normal preview when concurrent dev servers share webpack cache.
+- [Stable JSON form mappings](stable-json-form-mappings.md) — keep mapping component identities stable across answer updates or active controls remount and lose focus.

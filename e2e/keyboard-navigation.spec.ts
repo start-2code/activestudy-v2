@@ -244,7 +244,9 @@ test('teacher tab-order edits are saved and survive a reload', async ({ page }) 
 });
 
 test('student focus starts in the rich-text editor and follows tab order', async ({ page }) => {
-  await mockActivity(page, 'student', [[richTextField('reflection', 1), textField('follow-up', 2, 0.6)]]);
+  await mockActivity(page, 'student', [
+    [richTextField('reflection', 1), textField('follow-up', 2, 0.6)],
+  ]);
   await page.goto(`/uploads/${activityId}`);
 
   const canvas = page.getByTestId('activity-canvas');
@@ -252,7 +254,14 @@ test('student focus starts in the rich-text editor and follows tab order', async
   const followUp = canvas.locator('textarea[name="follow-up"]');
 
   await expect(editor).toBeFocused();
-  await editor.fill('A formatted response');
+  await editor.pressSequentially('A formatted response');
+  await expect(editor).toBeFocused();
   await editor.press('Tab');
   await expect(followUp).toBeFocused();
+  await followUp.pressSequentially('A plain response');
+  await expect(followUp).toBeFocused();
+  await followUp.press('Tab');
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveText('A formatted response');
+  await expect(followUp).toHaveValue('A plain response');
 });

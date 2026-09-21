@@ -527,9 +527,16 @@ export const getComponentMapping = ({
     _type,
     className,
     sx: { backgroundColor, pl, pr, pt, pb, ...sx },
+    value,
     ...props
   }: any) => {
     const { role } = useRole();
+    const [inputValue, setInputValue] = useState(value ?? '');
+
+    useEffect(() => {
+      setInputValue(value ?? '');
+    }, [value]);
+
     const inputProps = useMemo(() => {
       return { sx: { width: '100%', height: '100% !important' }, tabIndex };
     }, [tabIndex]);
@@ -555,10 +562,14 @@ export const getComponentMapping = ({
         inputProps={inputProps}
         InputProps={InputProps}
         sx={finalSx}
+        value={inputValue}
         {...props}
         onFocus={() => role === 'teacher' && setSelectedComponentIndex?.(elemIndex)}
-        onChange={(e: any) => {
-          setTextValue?.(elemIndex, e.target.value);
+        onChange={(e: any) => setInputValue(e.target.value)}
+        onBlur={() => {
+          if (inputValue !== (value ?? '')) {
+            setTextValue?.(elemIndex, inputValue);
+          }
         }}
       />
     );
@@ -627,12 +638,6 @@ export const getComponentMapping = ({
       }
     }, [value]);
 
-    useEffect(() => {
-      if (!isEqualStringify(value, inputValues)) {
-        setTextValue?.(elemIndex, inputValues);
-      }
-    }, [inputValues]);
-
     const inputProps = useMemo(() => {
       return { sx: { width: '100%', height: '100% !important' }, tabIndex };
     }, [tabIndex]);
@@ -654,7 +659,21 @@ export const getComponentMapping = ({
     }, [sx]);
 
     return (
-      <Stack ref={ref} direction="column" spacing={0} gap={pt + pb === 0 ? 0 : 1} sx={stackSx}>
+      <Stack
+        ref={ref}
+        direction="column"
+        spacing={0}
+        gap={pt + pb === 0 ? 0 : 1}
+        sx={stackSx}
+        onBlur={(event) => {
+          if (
+            !event.currentTarget.contains(event.relatedTarget as Node | null) &&
+            !isEqualStringify(value, inputValues)
+          ) {
+            setTextValue?.(elemIndex, inputValues);
+          }
+        }}
+      >
         {[0, 1].map((item) => (
           <TextField
             key={`${propKey}-${item}`}

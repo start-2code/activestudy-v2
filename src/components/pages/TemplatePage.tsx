@@ -127,6 +127,9 @@ export default function TemplatePage() {
     totalScore,
     currentScore,
   } = useToolbarElemProps();
+  const getComponentsRef = useRef(getComponents);
+  getComponentsRef.current = getComponents;
+  const getCurrentComponents = useCallback((path: string | any[]) => getComponentsRef.current(path), []);
 
   const [currentPage, setCurrentPage] = useState(0);
   const totalPages = slides.length; // Assuming `slides` is an array of your pages
@@ -232,6 +235,12 @@ export default function TemplatePage() {
       return true;
     },
     [components, focusActivityElement, getFocusableElements, role, selectedSlideIndex, setSelectedSlideIndex, totalPages]
+  );
+  const handleStudentTabRef = useRef(handleStudentTab);
+  handleStudentTabRef.current = handleStudentTab;
+  const handleRichTextKeyDown = useCallback(
+    (event: KeyboardEvent) => handleStudentTabRef.current(event as any),
+    []
   );
 
   // Refs to store the components
@@ -544,7 +553,7 @@ export default function TemplatePage() {
 
         patchComponents([...draggableElementProps, 'children', 'props', 'value'], value);
 
-        if (role === 'teacher' && !getComponents([...draggableElementProps, 'ungraded'])) {
+        if (role === 'teacher' && !getCurrentComponents([...draggableElementProps, 'ungraded'])) {
           patchComponents([...draggableElementProps, 'correctAnswers'], Array.isArray(value) ? value : [value]);
         }
       },
@@ -591,11 +600,11 @@ export default function TemplatePage() {
           setIsDialogOpen(true);
         }
       },
-      onRichTextKeyDown: (event) => handleStudentTab(event as any),
+      onRichTextKeyDown: handleRichTextKeyDown,
     });
   }, [
-    getComponents,
-    handleStudentTab,
+    getCurrentComponents,
+    handleRichTextKeyDown,
     role,
     settings,
     showStudentsScore,

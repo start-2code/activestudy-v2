@@ -30,6 +30,7 @@ export default function RichTextEditor({
   onFocus,
 }: Props) {
   const editableRef = useRef<HTMLDivElement>(null);
+  const isDirtyRef = useRef(false);
 
   useEffect(() => {
     const editable = editableRef.current;
@@ -41,7 +42,7 @@ export default function RichTextEditor({
   const applyFormat = (command: string) => {
     editableRef.current?.focus();
     document.execCommand(command);
-    onChange?.(editableRef.current?.innerHTML || '');
+    isDirtyRef.current = true;
   };
 
   return (
@@ -93,7 +94,15 @@ export default function RichTextEditor({
         role="textbox"
         aria-multiline="true"
         onFocus={onFocus}
-        onInput={(event) => onChange?.(event.currentTarget.innerHTML)}
+        onInput={() => {
+          isDirtyRef.current = true;
+        }}
+        onBlur={(event) => {
+          if (isDirtyRef.current) {
+            onChange?.(event.currentTarget.innerHTML);
+            isDirtyRef.current = false;
+          }
+        }}
         sx={{
           flex: 1,
           minHeight: 0,
