@@ -26,6 +26,7 @@ import {
 import {
   createActivity,
   deleteActivity,
+  getActivityEmailDetails,
   getActivityFile,
   listActivities,
   migrateLocalUploads,
@@ -36,7 +37,8 @@ import {
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from './middlewares/clerkProxyMiddleware.js';
-import { getStudentDisplayName } from './studentIdentity.js';
+import { buildCompletedActivityPdf, sendResultEmail } from './resultEmail.js';
+import { getPrimaryEmailAddress, getStudentDisplayName } from './studentIdentity.js';
 import { calculateStudentResult } from './studentResults.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -522,7 +524,56 @@ app.post('/api/results/:id', requireAuth, requireStudent, async (req, res) => {
       userId: req.userId,
       ...calculated,
     });
-    res.json({ success: true, data: saved });
+    let emailDelivery = { sent: false, error: null };
+
+    try {
+      const [student, activityEmailDetails] = await Promise.all([
+        clerkClient.users.getUser(req.userId),
+        getActivityEmailDetails(req.params.id),
+      ]);
+      const studentEmail = getPrimaryEmailAddress(student);
+      const teacherEmail = activityEmailDetails?.ownerEmail;
+
+      if (!studentEmail) {
+        throw new Error('The student account does not have an email address');
+      }
+      if (!teacherEmail) {
+        throw new Error('The activity owner email address is unavailable');
+      }
+      if (!activityEmailDetails?.pdf?.data) {
+        throw new Error('The original activity PDF is unavailable');
+      }
+
+      const studentName = getStudentDisplayName(student);
+      const completedPdf = await buildCompletedActivityPdf({
+        sourcePdf: activityEmailDetails.pdf.data,
+        activityId: req.params.id,
+        studentName,
+        result: saved,
+      });
+      const recipients = [...new Set([studentEmail, teacherEmail])];
+
+      await Promise.all(
+        recipients.map((recipient) =>
+          sendResultEmail({
+            recipient,
+            activityId: req.params.id,
+            studentName,
+            result: saved,
+            pdf: completedPdf,
+          }),
+        ),
+      );
+      emailDelivery = { sent: true, error: null };
+    } catch (emailError) {
+      console.error('Unable to email completed activity result', emailError);
+      emailDelivery = {
+        sent: false,
+        error: 'Your score was saved, but the result email could not be sent.',
+      };
+    }
+
+    res.json({ success: true, data: saved, emailDelivery });
   } catch (error) {
     console.error('Unable to save student result to PostgreSQL', error);
     res.status(502).json({ success: false, error: 'Unable to save activity result' });

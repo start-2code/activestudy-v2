@@ -7,6 +7,7 @@ import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
+  Alert,
   Box,
   Dialog,
   DialogActions,
@@ -92,6 +93,10 @@ export default function TemplatePage() {
   const [isWideScreen, setIsWideScreen] = useState(true);
   const [showStudentsScore, setShowStudentsScore] = useState(false);
   const [isLeftPaneVisible, setIsLeftPaneVisible] = useState(true);
+  const [resultEmailMessage, setResultEmailMessage] = useState<{
+    severity: 'success' | 'warning';
+    text: string;
+  } | null>(null);
 
   const {
     value: components,
@@ -545,10 +550,31 @@ export default function TemplatePage() {
             </>
           ) : (
             <ActionButton
-              onClick={() => {
+                 onClick={async () => {
                 setShowStudentsScore(true);
+                   setResultEmailMessage(null);
                  if (!isStudentPreview) {
-                   saveStudentResult.call({ data: { components } }).catch(() => undefined);
+                    try {
+                      const response = await saveStudentResult.call({ data: { components } });
+                      setResultEmailMessage(
+                        response?.emailDelivery?.sent
+                          ? {
+                              severity: 'success',
+                              text: 'Your completed activity was emailed to you and your teacher.',
+                            }
+                          : {
+                              severity: 'warning',
+                              text:
+                                response?.emailDelivery?.error ||
+                                'Your score was saved, but the result email could not be sent.',
+                            }
+                      );
+                    } catch {
+                      setResultEmailMessage({
+                        severity: 'warning',
+                        text: 'Your score could not be saved or emailed. Please try again.',
+                      });
+                    }
                  }
               }}
             >
@@ -556,6 +582,11 @@ export default function TemplatePage() {
             </ActionButton>
           )}
         </PrimaryToolbar>
+        {role === 'student' && resultEmailMessage ? (
+          <Alert severity={resultEmailMessage.severity} sx={{ mx: 1, mt: 1 }}>
+            {resultEmailMessage.text}
+          </Alert>
+        ) : null}
         <SecondaryToolbar role={role} settings={settings} patchSettings={patchSettings} isLoading={isLoading} >
           <Box display="flex" alignItems="center">
             <Typography variant="body1">

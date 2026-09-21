@@ -1,3 +1,10 @@
+export const getPrimaryEmailAddress = (user) => {
+  const primaryEmail = user.emailAddresses?.find(
+    (email) => email.id === user.primaryEmailAddressId,
+  );
+  return primaryEmail?.emailAddress || user.emailAddresses?.[0]?.emailAddress || null;
+};
+
 export const getStudentDisplayName = (user) => {
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
   if (fullName) {
@@ -8,8 +15,5 @@ export const getStudentDisplayName = (user) => {
     return user.username;
   }
 
-  const primaryEmail = user.emailAddresses?.find(
-    (email) => email.id === user.primaryEmailAddressId,
-  );
-  return primaryEmail?.emailAddress || user.emailAddresses?.[0]?.emailAddress || 'Unknown student';
+  return getPrimaryEmailAddress(user) || 'Unknown student';
 };

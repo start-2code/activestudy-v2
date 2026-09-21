@@ -266,6 +266,35 @@ export const getActivityFile = async ({ activityId, fileName }) => {
   };
 };
 
+export const getActivityEmailDetails = async (activityId) => {
+  const activity = await getActivityFolder(activityId);
+  if (!activity) {
+    return null;
+  }
+
+  const [metadata, pdfFiles] = await Promise.all([
+    driveJson(`/drive/v3/files/${encodeURIComponent(activity.id)}?fields=owners(emailAddress)`),
+    listChildren(activity.id, "mimeType = 'application/pdf'", 'id,name,mimeType,createdTime', 'createdTime'),
+  ]);
+  const pdfFile = pdfFiles[0];
+
+  if (!pdfFile) {
+    return {
+      ownerEmail: metadata.owners?.[0]?.emailAddress || null,
+      pdf: null,
+    };
+  }
+
+  const response = await driveRequest(`/drive/v3/files/${encodeURIComponent(pdfFile.id)}?alt=media`);
+  return {
+    ownerEmail: metadata.owners?.[0]?.emailAddress || null,
+    pdf: {
+      data: Buffer.from(await response.arrayBuffer()),
+      name: pdfFile.name,
+    },
+  };
+};
+
 export const deleteActivity = async (activityId) => {
   const activity = await getActivityFolder(activityId);
 

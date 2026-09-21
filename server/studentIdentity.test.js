@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getStudentDisplayName } from './studentIdentity.js';
+import { getPrimaryEmailAddress, getStudentDisplayName } from './studentIdentity.js';
 
 test('uses the verified account name when available', () => {
   assert.equal(
@@ -34,4 +34,17 @@ test('falls back to the primary verified email address', () => {
 
 test('does not expose an account ID when identity details are unavailable', () => {
   assert.equal(getStudentDisplayName({ emailAddresses: [] }), 'Unknown student');
+});
+
+test('returns the primary verified email address for result delivery', () => {
+  assert.equal(
+    getPrimaryEmailAddress({
+      emailAddresses: [
+        { id: 'email-1', emailAddress: 'other@example.com' },
+        { id: 'email-2', emailAddress: 'student@example.com' },
+      ],
+      primaryEmailAddressId: 'email-2',
+    }),
+    'student@example.com',
+  );
 });
