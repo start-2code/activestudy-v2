@@ -14,7 +14,7 @@ interface Props {
 }
 
 export default function AppFrame({ children }: Props) {
-  const { role } = useRole();
+  const { role, accountRole, isStudentPreview, setStudentPreview } = useRole();
   const { signOut } = useClerk();
   const { pagePrefix, pageName } = usePageName();
 
@@ -39,7 +39,20 @@ export default function AppFrame({ children }: Props) {
               </Grid>
 
               <Grid xs={6} display="flex" justifyContent="end" gap={2} alignItems="center">
-                <Chip label={role === 'teacher' ? 'Teacher' : 'Student'} sx={{ bgcolor: 'white' }} />
+                {accountRole === 'teacher' ? (
+                  <Button
+                    color="inherit"
+                    variant="outlined"
+                    onClick={() => setStudentPreview(!isStudentPreview)}
+                    sx={{ borderColor: 'rgba(255,255,255,0.7)' }}
+                  >
+                    {isStudentPreview ? 'Return to teacher view' : 'View as student'}
+                  </Button>
+                ) : null}
+                <Chip
+                  label={isStudentPreview ? 'Student preview' : role === 'teacher' ? 'Teacher' : 'Student'}
+                  sx={{ bgcolor: 'white' }}
+                />
                 <Button color="inherit" onClick={() => signOut({ redirectUrl: '/sign-in' })}>
                   Sign out
                 </Button>

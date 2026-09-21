@@ -71,7 +71,7 @@ function formatAnswer(answer: StudentAnswer['answer']) {
 
 export default function TemplatePage() {
   const { id = '' } = useParams();
-  const { role } = useRole();
+  const { role, isStudentPreview } = useRole();
   //const { setPageName, setPagePrefix, pagePrefix, pageName, setIsPageNameEditable } = usePageName();
   const { setPageName, setPagePrefix, pagePrefix, pageName,setIsPageNameEditable } = usePageName();
   const windowSize = useWindowSize();
@@ -415,7 +415,9 @@ export default function TemplatePage() {
             <ActionButton
               onClick={() => {
                 setShowStudentsScore(true);
-                saveStudentResult.call({ data: { components } }).catch(() => undefined);
+                 if (!isStudentPreview) {
+                   saveStudentResult.call({ data: { components } }).catch(() => undefined);
+                 }
               }}
             >
               Get my score
