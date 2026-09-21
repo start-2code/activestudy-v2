@@ -1,10 +1,10 @@
 import AddBoxIcon from '@mui/icons-material/AddBox';
 import CheckIcon from '@mui/icons-material/Check';
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
+import MenuIcon from '@mui/icons-material/Menu';
 import RadioButtonCheckedIcon from '@mui/icons-material/RadioButtonChecked';
 import TextFieldsIcon from '@mui/icons-material/TextFields';
 import TitleIcon from '@mui/icons-material/Title';
-import MenuIcon from '@mui/icons-material/Menu';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import { Box, Divider, Stack } from '@mui/material';
@@ -16,8 +16,8 @@ import {
   draggableCheckboxGroupTemplate,
   draggableDoubleTextAreaTemplate,
   draggableRadioGroupTemplate,
-  draggableTextAreaTemplate,
   draggableSelectTemplate,
+  draggableTextAreaTemplate,
 } from '../../utils/reactFromJSON.utils';
 import MenuButton from '../atoms/MenuButton';
 
