@@ -47,11 +47,13 @@ function ClerkApp() {
 
   if (!isSignedIn) {
     return (
-      <Routes>
-        <Route path="/sign-up/*" element={<SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />} />
-        <Route path="/sign-in/*" element={<SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" />} />
-        <Route path="*" element={<Navigate to="/sign-in" replace />} />
-      </Routes>
+      <main className="AuthPage">
+        <Routes>
+          <Route path="/sign-up/*" element={<SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />} />
+          <Route path="/sign-in/*" element={<SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" />} />
+          <Route path="*" element={<Navigate to="/sign-in" replace />} />
+        </Routes>
+      </main>
     );
   }
 
