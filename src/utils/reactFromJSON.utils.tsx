@@ -101,12 +101,13 @@ export const draggableSelectTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1 }
           type: 'Select',
           props: {
             name: uuidv4(),
+            value: '',
             children: [
               { type: 'MenuItem', props: { value: 'A', children: 'Option A' } },
               { type: 'MenuItem', props: { value: 'B', children: 'Option B' } },
               { type: 'MenuItem', props: { value: 'C', children: 'Option C' } }
             ],
-            sx: { pl: 1, pt: 1, pr: 1, pb: 1, backgroundColor: '#ffffffff' }
+            sx: { width: 220, pl: 1, pt: 1, pr: 1, pb: 1, backgroundColor: '#ffffffff' }
           }
         }
       }
@@ -301,7 +302,7 @@ export const getComponentMapping = ({
     }, [position.x, position.y]);
 
     const onMouseOver = () => {
-      if ([propIndex, -1].includes(resizedComponentIndex)) {
+      if (role === 'teacher' && [propIndex, -1].includes(resizedComponentIndex)) {
         setSelectedComponentIndex?.(propIndex);
       }
     };
@@ -490,7 +491,7 @@ export const getComponentMapping = ({
         fullWidth
         disabled={renderType === 'mini'}
         className={clsx(className)}
-        sx={{ backgroundColor, pl, pr, pt, pb, ...sx }}
+        sx={{ width: sx.width ?? 220, backgroundColor, pl, pr, pt, pb, ...sx }}
         {...props}
         value={value ?? ''}
         SelectDisplayProps={{ tabIndex }}

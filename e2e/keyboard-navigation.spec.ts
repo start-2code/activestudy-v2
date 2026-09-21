@@ -194,6 +194,7 @@ test('student can choose an option from a select menu', async ({ page }) => {
 
   await expect(select).toHaveText('');
   await select.click();
+  await expect(select).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('option', { name: 'Option B' }).click();
   await expect(select).toHaveText('Option B');
 });

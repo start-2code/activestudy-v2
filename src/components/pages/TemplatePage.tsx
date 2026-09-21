@@ -561,8 +561,13 @@ export default function TemplatePage() {
         }
 
         const draggableElementProps = [selectedSlideIndex, index, 'props'];
+        const childType = getCurrentComponents([...draggableElementProps, 'children', 'type']);
+        const valuePropsPath =
+          childType === 'FormControl'
+            ? [...draggableElementProps, 'children', 'props', 'children', 'props']
+            : [...draggableElementProps, 'children', 'props'];
 
-        patchComponents([...draggableElementProps, 'children', 'props', 'value'], value);
+        patchComponents([...valuePropsPath, 'value'], value);
 
         if (role === 'teacher' && !getCurrentComponents([...draggableElementProps, 'ungraded'])) {
           patchComponents([...draggableElementProps, 'correctAnswers'], Array.isArray(value) ? value : [value]);
