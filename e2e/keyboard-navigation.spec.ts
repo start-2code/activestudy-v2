@@ -129,9 +129,17 @@ async function expectConfiguredKeyboardFlow(page: Page) {
   await page.keyboard.press('Tab');
   await expect(page.getByText('2 of 2')).toBeVisible();
   await expect(nextPageField).toBeFocused();
+
+  await page.keyboard.press('Tab');
+  await expect(page.getByText('1 of 2')).toBeVisible();
+  await expect(firstField).toBeFocused();
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByText('2 of 2')).toBeVisible();
+  await expect(nextPageField).toBeFocused();
 }
 
-test('student follows configured tab order and advances to the next page', async ({ page }) => {
+test('student follows configured tab order and wraps across pages', async ({ page }) => {
   await mockActivity(page, 'student');
   await page.goto(`/uploads/${activityId}`);
 
@@ -139,7 +147,7 @@ test('student follows configured tab order and advances to the next page', async
   await expectConfiguredKeyboardFlow(page);
 });
 
-test('teacher student-preview follows configured tab order and advances to the next page', async ({ page }) => {
+test('teacher student-preview follows configured tab order and wraps across pages', async ({ page }) => {
   await mockActivity(page, 'teacher');
   await page.goto(`/uploads/${activityId}`);
 

@@ -84,7 +84,7 @@ export default function TemplatePage() {
   const minisRef = useRef<any>();
   const canvasParentRef = useRef<any>();
   const canvasRef = useRef<any>();
-  const focusNextPageRef = useRef(false);
+  const pendingPageFocusRef = useRef<'first' | 'last' | null>(null);
   const [minisRatio, setMinisRatio] = useState<number>(0);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isResultsDialogOpen, setIsResultsDialogOpen] = useState(false);
@@ -137,23 +137,48 @@ export default function TemplatePage() {
 
   const handleStudentTab = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
-      if (role !== 'student' || event.key !== 'Tab' || event.shiftKey || selectedSlideIndex >= totalPages - 1) {
+      if (role !== 'student' || event.key !== 'Tab' || totalPages === 0) {
         return;
       }
 
       const focusableElements = getFocusableElements();
-      if (
-        focusableElements.length === 0 ||
-        document.activeElement !== focusableElements[focusableElements.length - 1]
-      ) {
+      if (focusableElements.length === 0) {
         return;
       }
 
+      const isAtFirstElement = document.activeElement === focusableElements[0];
+      const isAtLastElement = document.activeElement === focusableElements[focusableElements.length - 1];
+      const shouldMoveBackward = event.shiftKey && isAtFirstElement;
+      const shouldMoveForward = !event.shiftKey && isAtLastElement;
+
+      if (!shouldMoveBackward && !shouldMoveForward) {
+        return;
+      }
+
+      const direction = shouldMoveBackward ? -1 : 1;
+      let targetPage = selectedSlideIndex;
+
+      for (let offset = 0; offset < totalPages; offset++) {
+        targetPage = (targetPage + direction + totalPages) % totalPages;
+        if (components[targetPage]?.length) {
+          break;
+        }
+      }
+
       event.preventDefault();
-      focusNextPageRef.current = true;
-      setSelectedSlideIndex((currentIndex) => currentIndex + 1);
+      const focusTarget = shouldMoveBackward ? 'last' : 'first';
+
+      if (targetPage === selectedSlideIndex) {
+        const targetElement =
+          focusTarget === 'first' ? focusableElements[0] : focusableElements[focusableElements.length - 1];
+        targetElement.focus();
+        return;
+      }
+
+      pendingPageFocusRef.current = focusTarget;
+      setSelectedSlideIndex(targetPage);
     },
-    [getFocusableElements, role, selectedSlideIndex, setSelectedSlideIndex, totalPages]
+    [components, getFocusableElements, role, selectedSlideIndex, setSelectedSlideIndex, totalPages]
   );
 
   // Refs to store the components
@@ -195,14 +220,18 @@ export default function TemplatePage() {
   useEffect(() => {
     setCurrentPage(selectedSlideIndex);
 
-    if (!focusNextPageRef.current) {
+    if (!pendingPageFocusRef.current) {
       return;
     }
 
-    focusNextPageRef.current = false;
+    const focusTarget = pendingPageFocusRef.current;
+    pendingPageFocusRef.current = null;
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
-        getFocusableElements()[0]?.focus();
+        const focusableElements = getFocusableElements();
+        const targetElement =
+          focusTarget === 'first' ? focusableElements[0] : focusableElements[focusableElements.length - 1];
+        targetElement?.focus();
       });
     });
   }, [getFocusableElements, selectedSlideIndex]);
