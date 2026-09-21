@@ -500,7 +500,7 @@ export const getComponentMapping = ({
   }: any) => {
     const inputProps = useMemo(() => {
       return { sx: { width: '100%', height: '100% !important' }, tabIndex };
-    }, []);
+    }, [tabIndex]);
 
     const InputProps = useMemo(() => {
       return { sx: { width: '100%', height: '100%', pl, pr, pt, pb, backgroundColor } };
@@ -557,9 +557,9 @@ export const getComponentMapping = ({
       }
     }, [inputValues]);
 
-     const inputProps = useMemo(() => {
-       return { sx: { width: '100%', height: '100% !important' }, tabIndex };
-     }, [tabIndex]);
+    const inputProps = useMemo(() => {
+      return { sx: { width: '100%', height: '100% !important' }, tabIndex };
+    }, [tabIndex]);
 
     const InputProps = useMemo(() => {
       return { sx: { width: '100%', height: '100%', pl, pr, pt, pb, backgroundColor } };
@@ -586,7 +586,7 @@ export const getComponentMapping = ({
             fullWidth
             disabled={renderType === 'mini'}
             className={clsx(className)}
-             inputProps={inputProps}
+            inputProps={inputProps}
             InputProps={InputProps}
             sx={textFieldXs}
             value={inputValues[item] || ''}

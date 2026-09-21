@@ -89,7 +89,7 @@ const assignMissingTabIndexes = (components: DraggableElement[][]) => {
   components.forEach((page) => {
     page.forEach((component) => {
       const tabIndex = component?.props?.tabIndex;
-      if (Number.isInteger(tabIndex) && tabIndex > 0) {
+      if (typeof tabIndex === 'number' && Number.isInteger(tabIndex) && tabIndex > 0) {
         usedIndexes.add(tabIndex);
         nextIndex = Math.max(nextIndex, tabIndex + 1);
       }
@@ -98,7 +98,8 @@ const assignMissingTabIndexes = (components: DraggableElement[][]) => {
 
   components.forEach((page) => {
     page.forEach((component) => {
-      if (!Number.isInteger(component?.props?.tabIndex) || component.props.tabIndex < 1) {
+      const tabIndex = component?.props?.tabIndex;
+      if (typeof tabIndex !== 'number' || !Number.isInteger(tabIndex) || tabIndex < 1) {
         while (usedIndexes.has(nextIndex)) {
           nextIndex++;
         }
@@ -141,13 +142,15 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     (componentIndex: number, requestedTabIndex: number) => {
       setValue((prevValue) => {
         const nextValue = cloneDeep(prevValue);
-        const flattened = nextValue.flatMap((page, pageIndex) =>
-          page.map((component, pageComponentIndex) => ({
-            component,
-            pageIndex,
-            pageComponentIndex,
-          }))
-        );
+        const flattened = nextValue
+          .flatMap((page, pageIndex) =>
+            page.map((component, pageComponentIndex) => ({
+              component,
+              pageIndex,
+              pageComponentIndex,
+            }))
+          )
+          .sort((first, second) => (first.component.props.tabIndex || 0) - (second.component.props.tabIndex || 0));
         const selected = flattened.findIndex(
           ({ pageIndex, pageComponentIndex }) =>
             pageIndex === selectedSlideIndex && pageComponentIndex === componentIndex
