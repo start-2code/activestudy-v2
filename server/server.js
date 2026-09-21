@@ -37,7 +37,7 @@ import {
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from './middlewares/clerkProxyMiddleware.js';
-import { buildCompletedActivityPdf, sendResultEmail } from './resultEmail.js';
+import { buildCompletedActivityImages, sendResultEmail } from './resultEmail.js';
 import { getPrimaryEmailAddress, getStudentDisplayName } from './studentIdentity.js';
 import { calculateStudentResult } from './studentResults.js';
 
@@ -540,14 +540,14 @@ app.post('/api/results/:id', requireAuth, requireStudent, async (req, res) => {
       if (!teacherEmail) {
         throw new Error('The activity owner email address is unavailable');
       }
-      if (!activityEmailDetails?.pdf?.data) {
-        throw new Error('The original activity PDF is unavailable');
+      if (!activityEmailDetails?.images?.length) {
+        throw new Error('The original activity images are unavailable');
       }
 
       const studentName = getStudentDisplayName(student);
-      const completedPdf = await buildCompletedActivityPdf({
-        sourcePdf: activityEmailDetails.pdf.data,
-        activityId: req.params.id,
+      const completedImages = await buildCompletedActivityImages({
+        sourceImages: activityEmailDetails.images,
+        components: configuration.components,
         studentName,
         result: saved,
       });
@@ -560,7 +560,7 @@ app.post('/api/results/:id', requireAuth, requireStudent, async (req, res) => {
             activityId: req.params.id,
             studentName,
             result: saved,
-            pdf: completedPdf,
+            images: completedImages,
           }),
         ),
       );

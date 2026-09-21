@@ -272,26 +272,24 @@ export const getActivityEmailDetails = async (activityId) => {
     return null;
   }
 
-  const [metadata, pdfFiles] = await Promise.all([
+  const [metadata, imageFiles] = await Promise.all([
     driveJson(`/drive/v3/files/${encodeURIComponent(activity.id)}?fields=owners(emailAddress)`),
-    listChildren(activity.id, "mimeType = 'application/pdf'", 'id,name,mimeType,createdTime', 'createdTime'),
+    listChildren(activity.id, "mimeType = 'image/png'", 'id,name,mimeType,createdTime', 'name'),
   ]);
-  const pdfFile = pdfFiles[0];
+  const images = await Promise.all(
+    imageFiles.map(async (imageFile) => {
+      const response = await driveRequest(`/drive/v3/files/${encodeURIComponent(imageFile.id)}?alt=media`);
+      return {
+        data: Buffer.from(await response.arrayBuffer()),
+        name: imageFile.name,
+        mimeType: imageFile.mimeType || 'image/png',
+      };
+    }),
+  );
 
-  if (!pdfFile) {
-    return {
-      ownerEmail: metadata.owners?.[0]?.emailAddress || null,
-      pdf: null,
-    };
-  }
-
-  const response = await driveRequest(`/drive/v3/files/${encodeURIComponent(pdfFile.id)}?alt=media`);
   return {
     ownerEmail: metadata.owners?.[0]?.emailAddress || null,
-    pdf: {
-      data: Buffer.from(await response.arrayBuffer()),
-      name: pdfFile.name,
-    },
+    images,
   };
 };
 

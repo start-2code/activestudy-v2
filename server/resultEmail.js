@@ -1,5 +1,5 @@
 import { ReplitConnectors } from '@replit/connectors-sdk';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import sharp from 'sharp';
 
 const GMAIL_CONNECTOR = 'google-mail';
 const MAX_LINE_LENGTH = 88;
@@ -15,6 +15,12 @@ const formatAnswer = (answer) => {
   }
   return answer === '' || answer === null || answer === undefined ? 'No answer' : `${answer}`;
 };
+
+const normalizeAnswer = (value) =>
+  formatAnswer(value)
+    .toLowerCase()
+    .replace(/[\n\s\t]+/g, ' ')
+    .trim();
 
 const wrapText = (text, maxLength = MAX_LINE_LENGTH) => {
   const words = toPrintableText(text).split(/\s+/).filter(Boolean);
@@ -38,64 +44,144 @@ const wrapText = (text, maxLength = MAX_LINE_LENGTH) => {
   return lines.length ? lines : [''];
 };
 
-export const buildCompletedActivityPdf = async ({
-  sourcePdf,
-  activityId,
-  studentName,
-  result,
-}) => {
-  const document = await PDFDocument.load(sourcePdf);
-  const regularFont = await document.embedFont(StandardFonts.Helvetica);
-  const boldFont = await document.embedFont(StandardFonts.HelveticaBold);
-  const completedAt = new Date(result.completed_at || Date.now()).toLocaleString('en-GB', {
-    timeZone: 'UTC',
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-  const scorePercent =
-    result.total_score > 0 ? Math.round((result.score / result.total_score) * 100) : 0;
-  let page;
-  let y;
+const escapeXml = (value) =>
+  toPrintableText(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
 
-  const addPage = () => {
-    page = document.addPage([612, 792]);
-    y = 748;
-  };
-  const drawLine = (text, { bold = false, size = 11, color = rgb(0.1, 0.1, 0.1) } = {}) => {
-    if (y < 54) {
-      addPage();
-    }
-    page.drawText(toPrintableText(text), {
-      x: 48,
-      y,
-      size,
-      font: bold ? boldFont : regularFont,
-      color,
-    });
-    y -= size + 8;
-  };
+const normalizePosition = (value) => {
+  const numericValue = Number(value);
+  if (!Number.isFinite(numericValue)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(1, numericValue > 1 ? numericValue / 100 : numericValue));
+};
 
-  addPage();
-  drawLine('Completed activity result', { bold: true, size: 20, color: rgb(0.1, 0.25, 0.55) });
-  y -= 8;
-  drawLine(`Activity: ${activityId}`, { bold: true });
-  drawLine(`Student: ${studentName}`);
-  drawLine(`Completed: ${completedAt} UTC`);
-  drawLine(`Score: ${result.score} / ${result.total_score} (${scorePercent}%)`, { bold: true });
-  y -= 12;
-  drawLine('Submitted answers', { bold: true, size: 15 });
+const getSubmittedAnswer = (answers, pageIndex, componentIndex) =>
+  answers.find((answer) => answer.pageIndex === pageIndex && answer.componentIndex === componentIndex)?.answer;
 
-  for (const answer of result.answers || []) {
-    const heading = `Page ${answer.pageIndex + 1}, question ${answer.componentIndex + 1}`;
-    drawLine(heading, { bold: true });
-    for (const line of wrapText(formatAnswer(answer.answer))) {
-      drawLine(`  ${line}`);
-    }
-    y -= 6;
+const getComponentAnswerDetails = (component, answer) => {
+  const children = component?.props?.children;
+  const options = Array.isArray(children?.props?.children) ? children.props.children : null;
+  const correctAnswers = component?.props?.correctAnswers || [];
+
+  if (options) {
+    const selectedAnswers = Array.isArray(answer) ? answer : [];
+    const correct = selectedAnswers.length > 0 &&
+      selectedAnswers.length === correctAnswers.length &&
+      selectedAnswers.every((value) =>
+        correctAnswers.some((correctAnswer) => normalizeAnswer(correctAnswer) === normalizeAnswer(value)),
+      );
+    return {
+      correct,
+      label: selectedAnswers.length ? selectedAnswers.join(', ') : 'No answer',
+      options: options.map((option) => {
+        const value = option?.props?.value ?? '';
+        const selected = selectedAnswers.some((selectedAnswer) => normalizeAnswer(selectedAnswer) === normalizeAnswer(value));
+        const expected = correctAnswers.some((correctAnswer) => normalizeAnswer(correctAnswer) === normalizeAnswer(value));
+        return { label: option?.props?.label ?? value, selected, expected };
+      }),
+    };
   }
 
-  return Buffer.from(await document.save());
+  const expected = normalizeAnswer(correctAnswers);
+  const actual = normalizeAnswer(answer);
+  return {
+    correct: actual === expected,
+    label: formatAnswer(answer),
+    options: [],
+  };
 };
+
+const createOverlaySvg = ({ width, height, pageComponents, answers, pageIndex, result, studentName }) => {
+  const componentOverlays = [];
+  for (const [componentIndex, component] of (pageComponents || []).entries()) {
+    const answer = getSubmittedAnswer(answers, pageIndex, componentIndex);
+    const details = getComponentAnswerDetails(component, answer);
+    const x = normalizePosition(component?.props?.position?.x) * width;
+    const y = normalizePosition(component?.props?.position?.y) * height;
+    const color = details.correct ? '#147a35' : '#b42318';
+    const background = details.correct ? '#e8f5e9' : '#ffebe9';
+    const symbol = details.correct ? '✓ Correct' : '✗ Incorrect';
+    const answerText = escapeXml(details.label);
+    const lines = wrapText(answerText, 34).slice(0, 2);
+    const badgeWidth = Math.min(300, Math.max(190, width - x - 12));
+    const badgeHeight = 36 + lines.length * 18;
+    const badgeX = Math.min(x, width - badgeWidth - 8);
+    const badgeY = Math.min(y, height - badgeHeight - 8);
+
+    componentOverlays.push(`
+      <rect x="${badgeX}" y="${badgeY}" width="${badgeWidth}" height="${badgeHeight}" rx="6"
+        fill="${background}" fill-opacity="0.94" stroke="${color}" stroke-width="2"/>
+      <text x="${badgeX + 10}" y="${badgeY + 20}" font-family="Arial, sans-serif"
+        font-size="16" font-weight="700" fill="${color}">${symbol}</text>
+      ${lines
+        .map(
+          (line, lineIndex) =>
+            `<text x="${badgeX + 10}" y="${badgeY + 40 + lineIndex * 18}" font-family="Arial, sans-serif" font-size="14" fill="#202020">${escapeXml(line)}</text>`,
+        )
+        .join('')}
+    `);
+
+    if (details.options.length) {
+      const optionLines = details.options
+        .map((option) => {
+          const optionColor = option.selected ? (option.expected ? '#147a35' : '#b42318') : '#6b7280';
+          const optionSymbol = option.selected ? (option.expected ? '✓' : '✗') : '○';
+          return `<text x="${badgeX + 10}" y="${badgeY + badgeHeight + 18 + details.options.indexOf(option) * 16}" font-family="Arial, sans-serif" font-size="12" fill="${optionColor}">${optionSymbol} ${escapeXml(option.label)}</text>`;
+        })
+        .join('');
+      componentOverlays.push(optionLines);
+    }
+  }
+
+  const scorePercent = result.total_score > 0 ? Math.round((result.score / result.total_score) * 100) : 0;
+  const header = pageIndex === 0
+    ? `<rect x="12" y="12" width="360" height="54" rx="6" fill="#ffffff" fill-opacity="0.95" stroke="#244c8f" stroke-width="2"/>
+       <text x="24" y="34" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#244c8f">${escapeXml(studentName)}</text>
+       <text x="24" y="54" font-family="Arial, sans-serif" font-size="14" fill="#202020">Score: ${result.score} / ${result.total_score} (${scorePercent}%)</text>`
+    : '';
+
+  return Buffer.from(`
+    <svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
+      ${header}
+      ${componentOverlays.join('')}
+    </svg>
+  `);
+};
+
+export const buildCompletedActivityImages = async ({
+  sourceImages,
+  components,
+  result,
+  studentName,
+}) =>
+  Promise.all(
+    sourceImages.map(async (sourceImage, pageIndex) => {
+      const source = sharp(sourceImage.data);
+      const metadata = await source.metadata();
+      const width = metadata.width || 1200;
+      const height = metadata.height || 1600;
+      const overlay = createOverlaySvg({
+        width,
+        height,
+        pageComponents: components?.[pageIndex],
+        answers: result.answers || [],
+        pageIndex,
+        result,
+        studentName,
+      });
+
+      return {
+        name: sourceImage.name.replace(/\.[^.]+$/, '') + '-completed.png',
+        mimeType: 'image/png',
+        data: await source.composite([{ input: overlay }]).png().toBuffer(),
+      };
+    }),
+  );
 
 const encodeHeader = (value) => {
   const text = `${value ?? ''}`.replace(/[\r\n]+/g, ' ').trim();
@@ -111,22 +197,19 @@ export const createResultEmailRaw = ({
   activityId,
   studentName,
   result,
-  pdf,
+  images,
 }) => {
   const boundary = `activestudy_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const scorePercent =
-    result.total_score > 0 ? Math.round((result.score / result.total_score) * 100) : 0;
+  const scorePercent = result.total_score > 0 ? Math.round((result.score / result.total_score) * 100) : 0;
   const subject = `ActiveStudy result: ${activityId} - ${studentName}`;
-  const fileName = `${toPrintableText(activityId).replace(/[^a-zA-Z0-9_-]+/g, '-') || 'activity'}-completed.pdf`;
   const summary = [
     `Activity: ${activityId}`,
     `Student: ${studentName}`,
     `Score: ${result.score} / ${result.total_score} (${scorePercent}%)`,
     '',
-    'The completed activity and submitted answers are attached as a PDF.',
+    'The completed form images are attached. Green marks indicate correct answers and red marks indicate incorrect answers.',
   ].join('\r\n');
-
-  return [
+  const parts = [
     `To: ${recipient}`,
     `Subject: ${encodeHeader(subject)}`,
     'MIME-Version: 1.0',
@@ -138,16 +221,23 @@ export const createResultEmailRaw = ({
     '',
     summary,
     '',
-    `--${boundary}`,
-    `Content-Type: application/pdf; name="${fileName}"`,
-    'Content-Transfer-Encoding: base64',
-    `Content-Disposition: attachment; filename="${fileName}"`,
-    '',
-    wrapBase64(pdf),
-    '',
-    `--${boundary}--`,
-    '',
-  ].join('\r\n');
+  ];
+
+  for (const image of images) {
+    const fileName = `${toPrintableText(image.name).replace(/[^a-zA-Z0-9_.-]+/g, '-') || 'completed-page.png'}`;
+    parts.push(
+      `--${boundary}`,
+      `Content-Type: ${image.mimeType}; name="${fileName}"`,
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; filename="${fileName}"`,
+      '',
+      wrapBase64(image.data),
+      '',
+    );
+  }
+
+  parts.push(`--${boundary}--`, '');
+  return parts.join('\r\n');
 };
 
 export const sendResultEmail = async (email) => {
