@@ -1,0 +1,64 @@
+[client] webpack compiled with 2 errors and 1 warning
+[client] Files successfully emitted, waiting for typecheck results...
+[client] Issues checking in progress...
+[client] ERROR in src/utils/reactFromJSON.utils.tsx:89:14
+[client] TS2451: Cannot redeclare block-scoped variable 'draggableSelectTemplate'.
+[client]     87 | });
+[client]     88 |
+[client]   > 89 | export const draggableSelectTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1 } = {}): DraggableElement => ({
+[client]        |              ^^^^^^^^^^^^^^^^^^^^^^^
+[client]     90 |   type: 'Draggable',
+[client]     91 |   props: {
+[client]     92 |     score: defaultScore,
+[client] 
+[client] ERROR in src/utils/reactFromJSON.utils.tsx:96:7
+[client] TS2322: Type '"FormControl"' is not assignable to type '"DoubleTextField"'.
+[client]     94 |     position: { x, y },
+[client]     95 |     children: {
+[client]   > 96 |       type: 'FormControl',
+[client]        |       ^^^^
+[client]     97 |       props: {
+[client]     98 |         fullWidth: true,
+[client]     99 |         children: {
+[client] 
+[client] ERROR in src/utils/reactFromJSON.utils.tsx:98:9
+[client] TS2322: Type '{ fullWidth: true; children: { type: string; props: { name: string; children: { type: string; props: { value: string; children: string; }; }[]; sx: { pl: number; pt: number; pr: number; pb: number; backgroundColor: string; }; }; }; }' is not assignable to type '{ name: string; label?: string | undefined; value?: string[] | undefined; sx: SxProps<{}>; }'.
+[client]   Object literal may only specify known properties, and 'fullWidth' does not exist in type '{ name: string; label?: string | undefined; value?: string[] | undefined; sx: SxProps<{}>; }'.
+[client]      96 |       type: 'FormControl',
+[client]      97 |       props: {
+[client]   >  98 |         fullWidth: true,
+[client]         |         ^^^^^^^^^^^^^^^
+[client]      99 |         children: {
+[client]     100 |           type: 'Select',
+[client]     101 |           props: {
+[client] 
+[client] ERROR in src/utils/reactFromJSON.utils.tsx:597:14
+[client] TS2451: Cannot redeclare block-scoped variable 'draggableSelectTemplate'.
+[client]     595 |   },
+[client]     596 | });
+[client]   > 597 | export const draggableSelectTemplate = ({ x = 0.05, y = 0.05, defaultScore = 1 } = {}): DraggableElement => ({
+[client]         |              ^^^^^^^^^^^^^^^^^^^^^^^
+[client]     598 |   type: 'Draggable',
+[client]     599 |   props: {
+[client]     600 |     score: defaultScore,
+[client] 
+[client] ERROR in src/utils/reactFromJSON.utils.tsx:604:7
+[client] TS2322: Type '"FormControl"' is not assignable to type '"DoubleTextField"'.
+[client]     602 |     position: { x, y },
+[client]     603 |     children: {
+[client]   > 604 |       type: 'FormControl',
+[client]         |       ^^^^
+[client]     605 |       props: {
+[client]     606 |         fullWidth: true,
+[client]     607 |         children: {
+[client] 
+[client] ERROR in src/utils/reactFromJSON.utils.tsx:606:9
+[client] TS2322: Type '{ fullWidth: true; children: { type: string; props: { name: string; children: { type: string; props: { value: string; children: string; }; }[]; sx: { pl: number; pt: number; pr: number; pb: number; backgroundColor: string; }; }; }; }' is not assignable to type '{ name: string; label?: string | undefined; value?: string[] | undefined; sx: SxProps<{}>; }'.
+[client]   Object literal may only specify known properties, and 'fullWidth' does not exist in type '{ name: string; label?: string | undefined; value?: string[] | undefined; sx: SxProps<{}>; }'.
+[client]     604 |       type: 'FormControl',
+[client]     605 |       props: {
+[client]   > 606 |         fullWidth: true,
+[client]         |         ^^^^^^^^^^^^^^^
+[client]     607 |         children: {
+[client]     608 |           type: 'Select',
+[client]     609 |           props: {
