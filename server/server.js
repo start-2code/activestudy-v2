@@ -1,12 +1,13 @@
 
 import bodyParser from 'body-parser';
+import { execFile } from 'child_process';
 import dotenv from 'dotenv';
 import express from 'express';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
 import path, { dirname } from 'path';
-import { fromPath } from 'pdf2pic';
 import { fileURLToPath } from 'url';
+import { promisify } from 'util';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -17,6 +18,7 @@ const app = express();
 const port = parseInt(process.env.PORT || '4000', 10);
 const CONFIG_PATH = path.join(__dirname, 'config.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
+const execFileAsync = promisify(execFile);
 
 
 
@@ -37,22 +39,13 @@ const getConfig = () => JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
 const getRandomSalt = () => (Math.random() + 1).toString(36).substring(7);
 
 const convertPdfToImages = async (filePath, outputDir) => {
-  const converter = fromPath(filePath, {
-    density: 150,
-    saveFilename: 'page',
-    savePath: outputDir,
-    format: 'png',
-    width: 1200,
-    height: 1600,
+  const outputPrefix = path.join(outputDir, 'page');
+
+  await execFileAsync('pdftoppm', ['-png', '-r', '150', filePath, outputPrefix], {
+    maxBuffer: 10 * 1024 * 1024,
   });
 
-  converter.setGMClass?.(true);
-
-  if (!converter.bulk) {
-    throw new Error('PDF converter does not support bulk conversion');
-  }
-
-  return converter.bulk(-1);
+  return fs.readdirSync(outputDir).filter((fileName) => fileName.endsWith('.png'));
 };
 
 app.use(bodyParser.json());
