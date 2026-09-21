@@ -3,6 +3,7 @@ import { clerkClient, clerkMiddleware, getAuth } from '@clerk/express';
 import { publishableKeyFromHost } from '@clerk/shared/keys';
 import bodyParser from 'body-parser';
 import { execFile } from 'child_process';
+import { randomUUID } from 'crypto';
 import dotenv from 'dotenv';
 import express from 'express';
 import fileUpload from 'express-fileupload';
@@ -47,6 +48,8 @@ const port = parseInt(process.env.PORT || '4000', 10);
 const CONFIG_PATH = path.join(__dirname, 'config.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 const execFileAsync = promisify(execFile);
+const PDF_REVIEW_TTL_MS = 30 * 60 * 1000;
+const pdfReviewSessions = new Map();
 
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
@@ -112,7 +115,28 @@ const convertPdfToImages = async (filePath, outputDir) => {
     maxBuffer: 10 * 1024 * 1024,
   });
 
-  return fs.readdirSync(outputDir).filter((fileName) => fileName.endsWith('.png'));
+  return fs
+    .readdirSync(outputDir)
+    .filter((fileName) => fileName.endsWith('.png'))
+    .sort((first, second) => first.localeCompare(second, undefined, { numeric: true }));
+};
+
+const removePdfReviewSession = (sessionId) => {
+  const session = pdfReviewSessions.get(sessionId);
+  if (!session) {
+    return;
+  }
+
+  pdfReviewSessions.delete(sessionId);
+  fs.rmSync(session.directory, { recursive: true, force: true });
+};
+
+const createPdfReviewSession = ({ userId, directory, pdfName, imageNames }) => {
+  const sessionId = randomUUID();
+  const timeoutId = setTimeout(() => removePdfReviewSession(sessionId), PDF_REVIEW_TTL_MS);
+  timeoutId.unref?.();
+  pdfReviewSessions.set(sessionId, { userId, directory, pdfName, imageNames, timeoutId });
+  return sessionId;
 };
 
 app.use(bodyParser.json());
