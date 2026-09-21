@@ -310,10 +310,10 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
       erasures: [
         ...state.erasures,
         {
-        x: (cropSelection.left / bounds.width) * canvas.width,
-        y: (cropSelection.top / bounds.height) * canvas.height,
-        width: (cropSelection.width / bounds.width) * canvas.width,
-        height: (cropSelection.height / bounds.height) * canvas.height,
+          x: (cropSelection.left / bounds.width) * canvas.width,
+          y: (cropSelection.top / bounds.height) * canvas.height,
+          width: (cropSelection.width / bounds.width) * canvas.width,
+          height: (cropSelection.height / bounds.height) * canvas.height,
         },
       ],
     }));
@@ -325,7 +325,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
   const chooseEraseTool = () => {
     setSelectionStart(null);
     setSelectionEnd(null);
-    setTool('crop');
+    setTool('erase');
   };
 
   const rotate = (degrees: number) => {
