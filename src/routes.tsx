@@ -1,3 +1,4 @@
+import LandingPage from './components/pages/LandingPage';
 import HomePage from './components/pages/HomePage';
 import TemplatePage from './components/pages/TemplatePage';
 
@@ -13,6 +14,11 @@ const routes: Route[] = [
   {
     title: 'Home',
     path: '/',
+    element: <LandingPage isSignedIn />,
+  },
+  {
+    title: 'Dashboard',
+    path: '/dashboard',
     element: <HomePage />,
   },
   {

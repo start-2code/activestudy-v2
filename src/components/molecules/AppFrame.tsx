@@ -55,7 +55,7 @@ export default function AppFrame({ children }: Props) {
           <Container fixed maxWidth={false} className="Toolbar-Container">
             <Grid container>
               <Grid xs={6} display="flex" justifyContent="start" gap={2} alignItems="center">
-                <NavLink to={'/'}>
+                  <NavLink to={'/dashboard'}>
                   <IconButton sx={{ color: 'white' }}>
                     <HomeIcon />
                   </IconButton>

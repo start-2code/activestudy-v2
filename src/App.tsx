@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 
 import AppFrame from './components/molecules/AppFrame';
 import ErrorPage from './components/pages/ErrorPage';
+import LandingPage from './components/pages/LandingPage';
 import useConfig from './hooks/useConfig';
 import { RoleProvider } from './hooks/useRole';
 import routes from './routes';
@@ -49,6 +50,7 @@ function ClerkApp() {
     return (
       <main className="AuthPage">
         <Routes>
+          <Route path="/" element={<LandingPage />} />
           <Route path="/sign-up/*" element={<SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />} />
           <Route path="/sign-in/*" element={<SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" />} />
           <Route path="*" element={<Navigate to="/sign-in" replace />} />
