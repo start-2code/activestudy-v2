@@ -2,6 +2,7 @@ import AddBoxIcon from '@mui/icons-material/AddBox';
 import CheckIcon from '@mui/icons-material/Check';
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
 import MenuIcon from '@mui/icons-material/Menu';
+import NotesIcon from '@mui/icons-material/Notes';
 import RadioButtonCheckedIcon from '@mui/icons-material/RadioButtonChecked';
 import TextFieldsIcon from '@mui/icons-material/TextFields';
 import TitleIcon from '@mui/icons-material/Title';
@@ -16,6 +17,7 @@ import {
   draggableCheckboxGroupTemplate,
   draggableDoubleTextAreaTemplate,
   draggableRadioGroupTemplate,
+  draggableRichTextTemplate,
   draggableSelectTemplate,
   draggableTextAreaTemplate,
 } from '../../utils/reactFromJSON.utils';
@@ -144,6 +146,15 @@ export default function SecondaryToolbar({ children, role, settings, patchSettin
                       undefined,
                       draggableTextAreaTemplate({ defaultScore: settings?.defaultScore })
                     );
+                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                  },
+                  disabled: isLoading,
+                },
+                {
+                  icon: <NotesIcon />,
+                  label: 'Free-form rich text (ungraded)',
+                  onClick: () => {
+                    addToArray([selectedSlideIndex], undefined, draggableRichTextTemplate());
                     setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
                   },
                   disabled: isLoading,

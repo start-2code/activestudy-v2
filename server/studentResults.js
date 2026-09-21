@@ -1,3 +1,5 @@
+import sanitizeHtml from 'sanitize-html';
+
 const normalizeText = (value = '') => {
   if (Array.isArray(value)) {
     return value.map((item) => normalizeText(item)).join(' ');
@@ -9,14 +11,33 @@ const normalizeText = (value = '') => {
     .trim();
 };
 
-const extractAnswer = (component) => {
-  const childProps = component?.props?.children?.props || {};
+const getAnswerProps = (component) => {
+  let child = component?.props?.children;
+  while (child?.props?.children && !Array.isArray(child.props.children) && typeof child.props.children === 'object') {
+    child = child.props.children;
+  }
+  return child?.props || component?.props?.children?.props || {};
+};
+
+const sanitizeRichText = (value) =>
+  sanitizeHtml(`${value ?? ''}`, {
+    allowedTags: ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li', 'a'],
+    allowedAttributes: { a: ['href', 'target', 'rel'] },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    transformTags: {
+      a: sanitizeHtml.simpleTransform('a', { rel: 'noopener noreferrer' }),
+    },
+  });
+
+const extractAnswer = (component, { richText = false } = {}) => {
+  const childProps = getAnswerProps(component);
   if (Array.isArray(childProps.children)) {
     return childProps.children
       .filter((child) => child?.props?.checked)
       .map((child) => child?.props?.value);
   }
-  return childProps.value ?? '';
+  const value = childProps.value ?? '';
+  return richText ? sanitizeRichText(value) : value;
 };
 
 export const calculateStudentResult = (configuration, submission) => {
@@ -29,12 +50,18 @@ export const calculateStudentResult = (configuration, submission) => {
       const points = Number(component?.props?.score ?? 1);
       const correctAnswers = component?.props?.correctAnswers || [];
       const submittedComponent = submission?.[pageIndex]?.[componentIndex];
-      const answer = extractAnswer(submittedComponent);
-      const usesOptions = Array.isArray(component?.props?.children?.props?.children);
+      const ungraded = component?.props?.ungraded === true;
+      const richText = component?.props?.children?.type === 'RichTextField';
+      const answer = extractAnswer(submittedComponent, { richText });
+      const controlType = component?.props?.children?.type;
+      const usesOptions = controlType === 'RadioGroup' || controlType === 'FormGroup';
+
+      answers.push({ pageIndex, componentIndex, answer, ...(ungraded ? { ungraded: true } : {}) });
+      if (ungraded) {
+        return;
+      }
 
       totalScore += Number.isFinite(points) ? points : 0;
-      answers.push({ pageIndex, componentIndex, answer });
-
       if (usesOptions) {
         const actual = [...(Array.isArray(answer) ? answer : [])].sort().join(',').toLowerCase();
         const expected = [...correctAnswers].sort().join(',').toLowerCase();

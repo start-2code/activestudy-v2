@@ -1,4 +1,5 @@
 import { ReplitConnectors } from '@replit/connectors-sdk';
+import sanitizeHtml from 'sanitize-html';
 import sharp from 'sharp';
 
 const GMAIL_CONNECTOR = 'google-mail';
@@ -15,6 +16,14 @@ const formatAnswer = (answer) => {
   }
   return answer === '' || answer === null || answer === undefined ? 'No answer' : `${answer}`;
 };
+
+const richTextToPlainText = (value) =>
+  sanitizeHtml(
+    `${value ?? ''}`.replace(/<\/?(?:p|div|h[1-6]|li|ul|ol|blockquote|br)\b[^>]*>/gi, ' '),
+    { allowedTags: [], allowedAttributes: {} },
+  )
+    .replace(/\s+/g, ' ')
+    .trim();
 
 const normalizeAnswer = (value) =>
   formatAnswer(value)
@@ -67,6 +76,17 @@ const getComponentAnswerDetails = (component, answer) => {
   const children = component?.props?.children;
   const options = Array.isArray(children?.props?.children) ? children.props.children : null;
   const correctAnswers = component?.props?.correctAnswers || [];
+  const ungraded = component?.props?.ungraded === true;
+
+  if (ungraded) {
+    return {
+      correct: null,
+      label: richTextToPlainText(answer) || 'No response',
+      expectedLabel: '',
+      options: [],
+      ungraded: true,
+    };
+  }
 
   if (options) {
     const selectedAnswers = Array.isArray(answer) ? answer : [];
@@ -78,6 +98,7 @@ const getComponentAnswerDetails = (component, answer) => {
     return {
       correct,
       label: selectedAnswers.length ? selectedAnswers.join(', ') : 'No answer',
+      expectedLabel: formatAnswer(correctAnswers),
       options: options.map((option) => {
         const value = option?.props?.value ?? '';
         const selected = selectedAnswers.some((selectedAnswer) => normalizeAnswer(selectedAnswer) === normalizeAnswer(value));
@@ -92,26 +113,39 @@ const getComponentAnswerDetails = (component, answer) => {
   return {
     correct: actual === expected,
     label: formatAnswer(answer),
+    expectedLabel: formatAnswer(correctAnswers),
     options: [],
+    ungraded: false,
   };
 };
 
-const createOverlaySvg = ({ width, height, pageComponents, answers, pageIndex, result, studentName }) => {
+export const createOverlaySvg = ({ width, height, pageComponents, answers, pageIndex, result, studentName }) => {
   const componentOverlays = [];
   for (const [componentIndex, component] of (pageComponents || []).entries()) {
     const answer = getSubmittedAnswer(answers, pageIndex, componentIndex);
     const details = getComponentAnswerDetails(component, answer);
     const x = normalizePosition(component?.props?.position?.x) * width;
     const y = normalizePosition(component?.props?.position?.y) * height;
-    const color = details.correct ? '#147a35' : '#b42318';
-    const background = details.correct ? '#e8f5e9' : '#ffebe9';
-    const symbol = details.correct ? '✓ Correct' : '✗ Incorrect';
-    const answerText = escapeXml(details.label);
-    const lines = wrapText(answerText, 34).slice(0, 2);
+    const color = details.ungraded ? '#3f4b5b' : details.correct ? '#147a35' : '#b42318';
+    const background = details.ungraded ? '#f3f4f6' : details.correct ? '#e8f5e9' : '#ffebe9';
+    const symbol = details.ungraded ? 'Response' : details.correct ? '✓ Correct' : '✗ Incorrect';
+    const answerPrefix = details.ungraded ? 'Response: ' : details.correct ? 'Answer: ' : 'Your answer: ';
+    const lines = wrapText(`${answerPrefix}${details.label}`, 34).slice(0, details.ungraded ? 4 : 2);
+    const expectedLines =
+      !details.ungraded && !details.correct
+        ? wrapText(`Correct answer: ${details.expectedLabel}`, 34).slice(0, 2)
+        : [];
+    const optionLines = details.options.map((option) => {
+      const optionColor = option.expected ? '#147a35' : option.selected ? '#b42318' : '#6b7280';
+      const optionSymbol = option.expected ? '✓' : option.selected ? '✗' : '○';
+      return { text: `${optionSymbol} ${option.label}`, color: optionColor };
+    });
     const badgeWidth = Math.min(300, Math.max(190, width - x - 12));
-    const badgeHeight = 36 + lines.length * 18;
+    const badgeHeight = 34 + (lines.length + expectedLines.length) * 18 + optionLines.length * 16 + 8;
     const badgeX = Math.min(x, width - badgeWidth - 8);
     const badgeY = Math.min(y, height - badgeHeight - 8);
+    const expectedStartY = badgeY + 40 + lines.length * 18;
+    const optionsStartY = expectedStartY + expectedLines.length * 18;
 
     componentOverlays.push(`
       <rect x="${badgeX}" y="${badgeY}" width="${badgeWidth}" height="${badgeHeight}" rx="6"
@@ -124,18 +158,19 @@ const createOverlaySvg = ({ width, height, pageComponents, answers, pageIndex, r
             `<text x="${badgeX + 10}" y="${badgeY + 40 + lineIndex * 18}" font-family="Arial, sans-serif" font-size="14" fill="#202020">${escapeXml(line)}</text>`,
         )
         .join('')}
+      ${expectedLines
+        .map(
+          (line, lineIndex) =>
+            `<text x="${badgeX + 10}" y="${expectedStartY + lineIndex * 18}" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#147a35">${escapeXml(line)}</text>`,
+        )
+        .join('')}
+      ${optionLines
+        .map(
+          (option, optionIndex) =>
+            `<text x="${badgeX + 10}" y="${optionsStartY + 16 + optionIndex * 16}" font-family="Arial, sans-serif" font-size="12" fill="${option.color}">${escapeXml(option.text)}</text>`,
+        )
+        .join('')}
     `);
-
-    if (details.options.length) {
-      const optionLines = details.options
-        .map((option) => {
-          const optionColor = option.selected ? (option.expected ? '#147a35' : '#b42318') : '#6b7280';
-          const optionSymbol = option.selected ? (option.expected ? '✓' : '✗') : '○';
-          return `<text x="${badgeX + 10}" y="${badgeY + badgeHeight + 18 + details.options.indexOf(option) * 16}" font-family="Arial, sans-serif" font-size="12" fill="${optionColor}">${optionSymbol} ${escapeXml(option.label)}</text>`;
-        })
-        .join('');
-      componentOverlays.push(optionLines);
-    }
   }
 
   const scorePercent = result.total_score > 0 ? Math.round((result.score / result.total_score) * 100) : 0;
@@ -207,7 +242,7 @@ export const createResultEmailRaw = ({
     `Student: ${studentName}`,
     `Score: ${result.score} / ${result.total_score} (${scorePercent}%)`,
     '',
-    'The completed form images are attached. Green marks indicate correct answers and red marks indicate incorrect answers.',
+    'The completed form images are attached. Green marks indicate correct answers, red marks indicate incorrect answers, and ungraded responses are shown in grey.',
   ].join('\r\n');
   const parts = [
     `To: ${recipient}`,

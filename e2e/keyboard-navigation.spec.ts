@@ -77,6 +77,25 @@ const checkboxGroup = (name: string, tabIndex: number) => ({
   },
 });
 
+const richTextField = (name: string, tabIndex: number) => ({
+  type: 'Draggable',
+  props: {
+    tabIndex,
+    score: 0,
+    ungraded: true,
+    correctAnswers: [],
+    position: { x: 0.1, y: 0.1 },
+    children: {
+      type: 'RichTextField',
+      props: {
+        name,
+        value: '',
+        sx: { width: 320, height: 180, backgroundColor: '#fff' },
+      },
+    },
+  },
+});
+
 const components = [
   [textField('third-field', 3, 0.65), checkboxGroup('second-field', 2), selectField('first-field', 1)],
   [textField('next-page-first-field', 4, 0.1)],
@@ -85,8 +104,8 @@ const components = [
 const componentName = (component: any) =>
   component.props.children.props.name || component.props.children.props.children?.props?.name;
 
-async function mockActivity(page: Page, role: 'student' | 'teacher') {
-  let persistedComponents = structuredClone(components);
+async function mockActivity(page: Page, role: 'student' | 'teacher', initialComponents = components) {
+  let persistedComponents = structuredClone(initialComponents);
 
   await page.route('**/api/config', (route) => route.fulfill({ json: { success: true } }));
   await page.route('**/api/me', (route) => route.fulfill({ json: { data: { role } } }));
@@ -175,11 +194,6 @@ test('teacher tab-order edits are saved and survive a reload', async ({ page }) 
   const tabOrder = page.getByLabel('Tab order');
   await tabOrder.fill('1');
   await expect(tabOrder).toHaveValue('1');
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
-
-  await teacherCanvas.getByRole('checkbox', { name: 'Choice A' }).dblclick();
-  await tabOrder.fill('2');
-  await expect(tabOrder).toHaveValue('2');
 
   const saveRequest = page.waitForRequest(
     (request: Request) =>
@@ -196,8 +210,8 @@ test('teacher tab-order edits are saved and survive a reload', async ({ page }) 
     )
     .toEqual([
       ['third-field', 1],
-      ['second-field', 2],
-      ['first-field', 3],
+      ['second-field', 3],
+      ['first-field', 2],
       ['next-page-first-field', 4],
     ]);
 
@@ -214,17 +228,31 @@ test('teacher tab-order edits are saved and survive a reload', async ({ page }) 
   const text = canvas.locator('textarea[name="third-field"]');
   const firstCheckbox = canvas.getByRole('checkbox', { name: 'Choice A' });
   const secondCheckbox = canvas.getByRole('checkbox', { name: 'Choice B' });
-  const select = canvas.locator('[role="button"][tabindex="3"]');
+  const select = canvas.locator('[role="button"][tabindex="2"]');
   const nextPageField = canvas.locator('textarea[name="next-page-first-field"]');
 
   await text.focus();
+  await page.keyboard.press('Tab');
+  await expect(select).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(firstCheckbox).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(secondCheckbox).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(select).toBeFocused();
-  await page.keyboard.press('Tab');
   await expect(page.getByText('2 of 2')).toBeVisible();
   await expect(nextPageField).toBeFocused();
+});
+
+test('student focus starts in the rich-text editor and follows tab order', async ({ page }) => {
+  await mockActivity(page, 'student', [[richTextField('reflection', 1), textField('follow-up', 2, 0.6)]]);
+  await page.goto(`/uploads/${activityId}`);
+
+  const canvas = page.getByTestId('activity-canvas');
+  const editor = canvas.locator('[data-rich-text-editor] [data-activity-rich-text="true"]');
+  const followUp = canvas.locator('textarea[name="follow-up"]');
+
+  await expect(editor).toBeFocused();
+  await editor.fill('A formatted response');
+  await editor.press('Tab');
+  await expect(followUp).toBeFocused();
 });

@@ -89,3 +89,94 @@ test('does not trust a score supplied by the submission', () => {
   assert.equal(result.score, 0);
   assert.equal(result.totalScore, 4);
 });
+
+test('preserves sanitized rich text without grading it', () => {
+  const configuration = [
+    [
+      {
+        props: {
+          score: 0,
+          ungraded: true,
+          correctAnswers: [],
+          children: { type: 'RichTextField', props: { value: '' } },
+        },
+      },
+      {
+        props: {
+          score: 2,
+          correctAnswers: ['Yes'],
+          children: { type: 'TextField', props: { value: '' } },
+        },
+      },
+    ],
+  ];
+  const submission = [
+    [
+      {
+        props: {
+          children: {
+            type: 'RichTextField',
+            props: { value: '<p><strong>My response</strong><script>alert(1)</script></p>' },
+          },
+        },
+      },
+      {
+        props: {
+          children: { type: 'TextField', props: { value: 'Yes' } },
+        },
+      },
+    ],
+  ];
+
+  const result = calculateStudentResult(configuration, submission);
+  assert.equal(result.score, 2);
+  assert.equal(result.totalScore, 2);
+  assert.deepEqual(result.answers[0], {
+    pageIndex: 0,
+    componentIndex: 0,
+    answer: '<p><strong>My response</strong></p>',
+    ungraded: true,
+  });
+});
+
+test('extracts a selected value from a nested select control', () => {
+  const configuration = [[{
+    props: {
+      score: 1,
+      correctAnswers: ['B'],
+      children: {
+        type: 'FormControl',
+        props: {
+          children: {
+            type: 'Select',
+            props: {
+              value: '',
+              children: [
+                { props: { value: 'A' } },
+                { props: { value: 'B' } },
+              ],
+            },
+          },
+        },
+      },
+    },
+  }]];
+  const submission = [[{
+    props: {
+      children: {
+        type: 'FormControl',
+        props: {
+          children: {
+            type: 'Select',
+            props: { value: 'B' },
+          },
+        },
+      },
+    },
+  }]];
+
+  const result = calculateStudentResult(configuration, submission);
+  assert.equal(result.score, 1);
+  assert.equal(result.totalScore, 1);
+  assert.equal(result.answers[0].answer, 'B');
+});

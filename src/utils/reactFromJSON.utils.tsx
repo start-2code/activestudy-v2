@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import Draggable from 'react-draggable';
 import { v4 as uuidv4 } from 'uuid';
 
+import RichTextEditor from '../components/atoms/RichTextEditor';
 import useRole from '../hooks/useRole';
 import { ControlObject, ControlType, DraggableElement, FormControlLabelElement, Settings } from '../types';
 import { isEqualStringify, mapPropsToChildren, toNormalizedString } from './primitives';
@@ -130,6 +131,24 @@ export const draggableDoubleTextAreaTemplate = ({ x = 0.1, y = 0.1, defaultScore
   },
 });
 
+export const draggableRichTextTemplate = ({ x = 0.05, y = 0.1 } = {}): DraggableElement => ({
+  type: 'Draggable',
+  props: {
+    score: 0,
+    correctAnswers: [],
+    ungraded: true,
+    position: { x, y },
+    children: {
+      type: 'RichTextField',
+      props: {
+        name: uuidv4(),
+        value: '',
+        sx: { width: 320, height: 180, backgroundColor: '#ffffffff' },
+      },
+    },
+  },
+});
+
 const Control = ({
   control,
   disabled,
@@ -186,6 +205,7 @@ interface GetComponentMappingProps {
   setDims?: (index: number, { width, height }: { width: number | 'auto'; height: number | 'auto' }) => void;
   markChecked?: (control: ControlObject, controlIndex: number, checked: boolean, componentIndex: number) => void;
   openModal?: () => void;
+  onRichTextKeyDown?: (event: KeyboardEvent) => void;
 }
 
 export const getComponentMapping = ({
@@ -202,6 +222,7 @@ export const getComponentMapping = ({
   setDims,
   markChecked,
   openModal,
+  onRichTextKeyDown,
 }: GetComponentMappingProps) => ({
   Draggable: ({
     propKey,
@@ -212,6 +233,7 @@ export const getComponentMapping = ({
     position,
     score,
     correctAnswers = [],
+    ungraded = false,
     tabIndex,
     ...props
   }: any) => {
@@ -318,11 +340,14 @@ export const getComponentMapping = ({
       };
     }, [propIndex]);
 
-    const studentBorderStyle = useMemo(() => {
-      return {
-        border: !showStudentsScore ? '2px dashed transparent' : isCorrect ? '2px dashed lightgreen' : '2px dashed red',
-      };
-    }, [isCorrect]);
+    const studentBorderStyle = {
+      border:
+        !showStudentsScore || ungraded
+          ? '2px dashed transparent'
+          : isCorrect
+          ? '2px dashed lightgreen'
+          : '2px dashed red',
+    };
 
     const mappedChildren = useMemo(
       () => mapPropsToChildren(children, { elemIndex, tabIndex }),
@@ -349,7 +374,10 @@ export const getComponentMapping = ({
           }}
           style={style as any}
           onMouseOver={onMouseOver}
-          onDoubleClick={openModal}
+          onDoubleClick={() => {
+            setSelectedComponentIndex?.(propIndex);
+            openModal?.();
+          }}
           className={id}
         >
           {role === 'teacher' && [propIndex, -1].includes(resizedComponentIndex) ? (
@@ -532,6 +560,49 @@ export const getComponentMapping = ({
         onChange={(e: any) => {
           setTextValue?.(elemIndex, e.target.value);
         }}
+      />
+    );
+  },
+  RichTextField: ({
+    elemIndex,
+    tabIndex,
+    propKey,
+    sx: { width, height, ...sx },
+    value,
+  }: any) => {
+    const { role } = useRole();
+
+    if (renderType === 'mini') {
+      const plainText = `${value || ''}`.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      return (
+        <Box
+          key={propKey}
+          sx={{
+            width,
+            height,
+            overflow: 'hidden',
+            p: 1,
+            backgroundColor: '#fff',
+            color: '#333',
+            fontSize: 14,
+            ...sx,
+          }}
+        >
+          {plainText || 'Free-form response'}
+        </Box>
+      );
+    }
+
+    return (
+      <RichTextEditor
+        key={propKey}
+        value={value || ''}
+        tabIndex={tabIndex}
+        width={width}
+        height={height}
+        onFocus={() => role === 'teacher' && setSelectedComponentIndex?.(elemIndex)}
+        onChange={(content) => setTextValue?.(elemIndex, content)}
+        onKeyDown={onRichTextKeyDown}
       />
     );
   },

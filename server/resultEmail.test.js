@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import sharp from 'sharp';
 
-import { buildCompletedActivityImages, createResultEmailRaw } from './resultEmail.js';
+import { buildCompletedActivityImages, createOverlaySvg, createResultEmailRaw } from './resultEmail.js';
 
 const result = {
   score: 2,
@@ -64,4 +64,77 @@ test('creates a Gmail message with image attachments and result summary', () => 
   assert.match(raw, /Content-Type: image\/png/);
   assert.match(raw, /Green marks indicate correct answers/);
   assert.match(raw, /Content-Disposition: attachment/);
+});
+
+test('shows submitted and correct answers for an incorrect response', () => {
+  const overlay = createOverlaySvg({
+    width: 800,
+    height: 1000,
+    pageComponents: [{
+      props: {
+        position: { x: 0.1, y: 0.1 },
+        correctAnswers: ['Expected response'],
+        children: { type: 'TextField', props: { value: '' } },
+      },
+    }],
+    answers: [{ pageIndex: 0, componentIndex: 0, answer: 'Submitted response' }],
+    pageIndex: 0,
+    result: { score: 0, total_score: 1 },
+    studentName: 'Ada Student',
+  }).toString('utf8');
+
+  assert.match(overlay, /Your answer: Submitted response/);
+  assert.match(overlay, /Correct answer: Expected response/);
+  assert.match(overlay, /Incorrect/);
+});
+
+test('shows an ungraded rich-text response without a correctness marker', () => {
+  const overlay = createOverlaySvg({
+    width: 800,
+    height: 1000,
+    pageComponents: [{
+      props: {
+        position: { x: 0.1, y: 0.1 },
+        ungraded: true,
+        correctAnswers: [],
+        children: { type: 'RichTextField', props: { value: '' } },
+      },
+    }],
+    answers: [{ pageIndex: 0, componentIndex: 0, answer: '<p><strong>Thoughtful</strong> response</p>' }],
+    pageIndex: 0,
+    result: { score: 0, total_score: 0 },
+    studentName: 'Ada Student',
+  }).toString('utf8');
+
+  assert.match(overlay, />Response</);
+  assert.match(overlay, /Response: Thoughtful response/);
+  assert.doesNotMatch(overlay, /Correct|Incorrect/);
+});
+
+test('keeps paragraph and list-item separation in an emailed rich-text response', () => {
+  const overlay = createOverlaySvg({
+    width: 800,
+    height: 1000,
+    pageComponents: [{
+      props: {
+        position: { x: 0.1, y: 0.1 },
+        ungraded: true,
+        correctAnswers: [],
+        children: { type: 'RichTextField', props: { value: '' } },
+      },
+    }],
+    answers: [{
+      pageIndex: 0,
+      componentIndex: 0,
+      answer: '<p>First paragraph</p><p>Second paragraph</p><ul><li>First item</li><li>Second item</li></ul>',
+    }],
+    pageIndex: 0,
+    result: { score: 0, total_score: 0 },
+    studentName: 'Ada Student',
+  }).toString('utf8');
+
+  const visibleText = overlay.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(visibleText, /First paragraph Second paragraph/);
+  assert.match(visibleText, /First item Second item/);
+  assert.doesNotMatch(visibleText, /paragraphSecond|itemSecond/);
 });

@@ -301,6 +301,9 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     () =>
       (value || []).reduce((pageAcc: number, componentPage: DraggableElement[]) => {
         const result = (componentPage || []).reduce((acc: number, component: DraggableElement) => {
+          if (component?.props?.ungraded) {
+            return acc;
+          }
           return acc + (component?.props?.score ?? 1);
         }, 0);
 
@@ -313,6 +316,9 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     let _currentScore = 0;
 
     forEachComponent(value, (component, selectedSlideIndex, selectedComponentIndex) => {
+      if (component?.props?.ungraded) {
+        return;
+      }
       const correctAnswersObj: { [key: string]: boolean } = {};
 
       const draggableElementProps = [selectedSlideIndex, selectedComponentIndex, 'props'];

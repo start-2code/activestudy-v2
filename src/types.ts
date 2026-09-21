@@ -16,6 +16,7 @@ export interface StudentAnswer {
   pageIndex: number;
   componentIndex: number;
   answer: string | string[];
+  ungraded?: boolean;
 }
 
 export interface StudentActivityResult {
@@ -104,6 +105,18 @@ export interface DoubleTextFieldSubType {
   };
 }
 
+export interface RichTextFieldSubType {
+  type: 'RichTextField';
+  props: {
+    name: string;
+    value?: string;
+    sx: SxProps & {
+      width?: number | string;
+      height?: number | string;
+    };
+  };
+}
+
 export interface MenuItemSubType {
   type: 'MenuItem';
   props: {
@@ -136,12 +149,14 @@ export interface DraggableElement {
     tabIndex?: number;
     score: number;
     correctAnswers: string[];
+    ungraded?: boolean;
     position: { x: number; y: number };
     children?:
       | RadioGroupSubType
       | FormGroupSubType
       | TextFieldSubType
       | DoubleTextFieldSubType
+      | RichTextFieldSubType
       | FormControlSubType;
   };
 }

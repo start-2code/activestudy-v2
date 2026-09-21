@@ -70,6 +70,13 @@ function formatAnswer(answer: StudentAnswer['answer']) {
   return answer === '' ? 'No answer' : answer;
 }
 
+function formatRichTextAnswer(answer: StudentAnswer['answer']) {
+  return formatAnswer(answer)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export default function TemplatePage() {
   const { id = '' } = useParams();
   const { role, isStudentPreview } = useRole();
@@ -92,6 +99,7 @@ export default function TemplatePage() {
   const [isResultsDialogOpen, setIsResultsDialogOpen] = useState(false);
   const [isWideScreen, setIsWideScreen] = useState(true);
   const [showStudentsScore, setShowStudentsScore] = useState(false);
+  const [studentFocusGeneration, setStudentFocusGeneration] = useState(0);
   const [isLeftPaneVisible, setIsLeftPaneVisible] = useState(true);
   const [resultEmailMessage, setResultEmailMessage] = useState<{
     severity: 'success' | 'warning';
@@ -123,20 +131,42 @@ export default function TemplatePage() {
   const [currentPage, setCurrentPage] = useState(0);
   const totalPages = slides.length; // Assuming `slides` is an array of your pages
 
+  const focusActivityElement = useCallback((element?: HTMLElement) => {
+    if (!element) {
+      return false;
+    }
+
+    element.focus();
+    if (element instanceof HTMLIFrameElement) {
+      element.contentWindow?.focus();
+      element.contentDocument?.body?.focus();
+    }
+    return document.activeElement === element;
+  }, []);
+
   const getFocusableElements = useCallback(() => {
     if (!canvasRef.current) {
       return [];
     }
 
-    return Array.from<HTMLElement>(
+    const regularElements = Array.from<HTMLElement>(
       canvasRef.current.querySelectorAll(
         'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
       )
     )
-      .filter((element) => element.tabIndex >= 0 && element.offsetParent !== null)
-      .sort((first, second) => {
-        const firstOrder = first.tabIndex > 0 ? first.tabIndex : Number.MAX_SAFE_INTEGER;
-        const secondOrder = second.tabIndex > 0 ? second.tabIndex : Number.MAX_SAFE_INTEGER;
+      .filter(
+        (element) =>
+          element.tabIndex >= 0 &&
+          element.offsetParent !== null &&
+          !element.closest('[data-rich-text-editor]')
+      );
+    const richTextFrames = Array.from<HTMLElement>(
+      canvasRef.current.querySelectorAll('[data-rich-text-editor] [data-activity-rich-text="true"]')
+    );
+
+    return [...regularElements, ...richTextFrames].sort((first, second) => {
+        const firstOrder = Number(first.closest('[data-tab-order]')?.getAttribute('data-tab-order') || first.tabIndex);
+        const secondOrder = Number(second.closest('[data-tab-order]')?.getAttribute('data-tab-order') || second.tabIndex);
         return firstOrder - secondOrder;
       });
   }, []);
@@ -144,21 +174,37 @@ export default function TemplatePage() {
   const handleStudentTab = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
       if (role !== 'student' || event.key !== 'Tab' || totalPages === 0) {
-        return;
+        return false;
       }
 
       const focusableElements = getFocusableElements();
       if (focusableElements.length === 0) {
-        return;
+        return false;
       }
 
-      const isAtFirstElement = document.activeElement === focusableElements[0];
-      const isAtLastElement = document.activeElement === focusableElements[focusableElements.length - 1];
+      const eventDocument = (event.target as Node | null)?.ownerDocument;
+      const activeElementIndex = focusableElements.findIndex(
+        (element) =>
+          document.activeElement === element ||
+          (element instanceof HTMLIFrameElement && eventDocument !== document && element.contentDocument === eventDocument)
+      );
+      const activeElement = activeElementIndex >= 0 ? focusableElements[activeElementIndex] : null;
+      const isRichTextFrame =
+        activeElement?.matches('[data-activity-rich-text="true"]') === true || eventDocument !== document;
+      const isAtFirstElement = activeElementIndex === 0;
+      const isAtLastElement = activeElementIndex === focusableElements.length - 1;
       const shouldMoveBackward = event.shiftKey && isAtFirstElement;
       const shouldMoveForward = !event.shiftKey && isAtLastElement;
 
+      if (isRichTextFrame && !shouldMoveBackward && !shouldMoveForward) {
+        event.preventDefault();
+        const targetIndex = activeElementIndex + (event.shiftKey ? -1 : 1);
+        focusActivityElement(focusableElements[targetIndex]);
+        return true;
+      }
+
       if (!shouldMoveBackward && !shouldMoveForward) {
-        return;
+        return false;
       }
 
       const direction = shouldMoveBackward ? -1 : 1;
@@ -177,14 +223,15 @@ export default function TemplatePage() {
       if (targetPage === selectedSlideIndex) {
         const targetElement =
           focusTarget === 'first' ? focusableElements[0] : focusableElements[focusableElements.length - 1];
-        targetElement.focus();
-        return;
+        focusActivityElement(targetElement);
+        return true;
       }
 
       pendingPageFocusRef.current = focusTarget;
       setSelectedSlideIndex(targetPage);
+      return true;
     },
-    [components, getFocusableElements, role, selectedSlideIndex, setSelectedSlideIndex, totalPages]
+    [components, focusActivityElement, getFocusableElements, role, selectedSlideIndex, setSelectedSlideIndex, totalPages]
   );
 
   // Refs to store the components
@@ -231,63 +278,106 @@ export default function TemplatePage() {
     }
 
     const focusTarget = pendingPageFocusRef.current;
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        const focusableElements = getFocusableElements();
-        const targetElement =
-          focusTarget === 'first' ? focusableElements[0] : focusableElements[focusableElements.length - 1];
-        targetElement?.focus();
+    let isCancelled = false;
+
+    const focusPendingElement = () => {
+      if (isCancelled) {
+        return;
+      }
+
+      const focusableElements = getFocusableElements();
+      const targetElement =
+        focusTarget === 'first' ? focusableElements[0] : focusableElements[focusableElements.length - 1];
+      const configuredOrders = (components[selectedSlideIndex] || []).map(
+        (component) => component?.props?.tabIndex || Number.MAX_SAFE_INTEGER
+      );
+      const expectedOrder =
+        focusTarget === 'first' ? Math.min(...configuredOrders) : Math.max(...configuredOrders);
+      const renderedOrder = Number(
+        targetElement?.closest('[data-tab-order]')?.getAttribute('data-tab-order') || targetElement?.tabIndex
+      );
+
+      if (targetElement && renderedOrder === expectedOrder && focusActivityElement(targetElement)) {
         focusedStudentPageRef.current = `${isStudentPreview ? 'preview' : 'student'}:${selectedSlideIndex}`;
         pendingPageFocusRef.current = null;
-      });
+        observer.disconnect();
+      }
+    };
+
+    const observer = new MutationObserver(focusPendingElement);
+    observer.observe(canvasRef.current, {
+      attributes: true,
+      attributeFilter: ['data-activity-rich-text'],
+      childList: true,
+      subtree: true,
     });
-  }, [getFocusableElements, isStudentPreview, selectedSlideIndex]);
+    const frame = window.requestAnimationFrame(focusPendingElement);
+
+    return () => {
+      isCancelled = true;
+      observer.disconnect();
+      window.cancelAnimationFrame(frame);
+    };
+  }, [components, focusActivityElement, getFocusableElements, isStudentPreview, selectedSlideIndex]);
 
   useEffect(() => {
     const focusKey = `${isStudentPreview ? 'preview' : 'student'}:${selectedSlideIndex}`;
     if (
       role !== 'student' ||
-      focusedStudentPageRef.current === focusKey ||
+      (focusedStudentPageRef.current === focusKey && canvasRef.current?.contains(document.activeElement)) ||
       pendingPageFocusRef.current ||
       !components[selectedSlideIndex]?.length
     ) {
       return;
     }
 
-    let secondFrame = 0;
-    let retryTimer = 0;
     let isCancelled = false;
 
-    const focusFirstStudentElement = (attempt = 0) => {
+    const focusFirstStudentElement = () => {
       if (isCancelled) {
         return;
       }
 
       const firstElement = getFocusableElements()[0];
-      if (firstElement) {
-        firstElement.focus();
+      const firstConfiguredTabOrder = Math.min(
+        ...components[selectedSlideIndex].map((component) => component?.props?.tabIndex || Number.MAX_SAFE_INTEGER)
+      );
+      const firstRenderedTabOrder = Number(
+        firstElement?.closest('[data-tab-order]')?.getAttribute('data-tab-order') || firstElement?.tabIndex
+      );
+      if (
+        firstElement &&
+        firstRenderedTabOrder === firstConfiguredTabOrder &&
+        focusActivityElement(firstElement)
+      ) {
         focusedStudentPageRef.current = focusKey;
-        return;
-      }
-
-      if (attempt < 10) {
-        retryTimer = window.setTimeout(() => focusFirstStudentElement(attempt + 1), 50);
+        observer.disconnect();
       }
     };
 
-    const firstFrame = window.requestAnimationFrame(() => {
-      secondFrame = window.requestAnimationFrame(() => {
-        focusFirstStudentElement();
-      });
+    const observer = new MutationObserver(focusFirstStudentElement);
+    observer.observe(canvasRef.current, {
+      attributes: true,
+      attributeFilter: ['data-activity-rich-text'],
+      childList: true,
+      subtree: true,
     });
+    const firstFrame = window.requestAnimationFrame(focusFirstStudentElement);
 
     return () => {
       isCancelled = true;
+      observer.disconnect();
       window.cancelAnimationFrame(firstFrame);
-      window.cancelAnimationFrame(secondFrame);
-      window.clearTimeout(retryTimer);
     };
-  }, [components, getFocusableElements, isStudentPreview, role, selectedSlideIndex]);
+  }, [
+    components,
+    focusActivityElement,
+    getFocusableElements,
+    isStudentPreview,
+    role,
+    selectedSlideIndex,
+    studentFocusGeneration,
+  ]);
 
   
   const fetchComponents = useEndpoint<ResponseData>(`/api/components/${id}`, {
@@ -359,6 +449,7 @@ export default function TemplatePage() {
     if (role === 'student') {
       setCurrentPage(0);
       setSelectedSlideIndex(0);
+      setStudentFocusGeneration((generation) => generation + 1);
     }
   }, [isStudentPreview, role]);
 
@@ -453,7 +544,7 @@ export default function TemplatePage() {
 
         patchComponents([...draggableElementProps, 'children', 'props', 'value'], value);
 
-        if (role === 'teacher') {
+        if (role === 'teacher' && !getComponents([...draggableElementProps, 'ungraded'])) {
           patchComponents([...draggableElementProps, 'correctAnswers'], Array.isArray(value) ? value : [value]);
         }
       },
@@ -500,8 +591,18 @@ export default function TemplatePage() {
           setIsDialogOpen(true);
         }
       },
+      onRichTextKeyDown: (event) => handleStudentTab(event as any),
     });
-  }, [role, settings, showStudentsScore, patchComponents, selectedSlideIndex, selectedComponentIndex]);
+  }, [
+    getComponents,
+    handleStudentTab,
+    role,
+    settings,
+    showStudentsScore,
+    patchComponents,
+    selectedSlideIndex,
+    selectedComponentIndex,
+  ]);
 
   const reassignControlValuesDebounced = useDebouncedCallback((controlsListPath: (string | number)[]) => {
     reassignControlValues({
@@ -551,8 +652,11 @@ export default function TemplatePage() {
                 Reset
               </ActionButton>
               <Typography fontSize="14px" fontWeight={500} color="rgba(0,0,0,0.7)">
-                Score: {currentScore} / {totalScore} (
-                {(Math.round((currentScore / totalScore) * 10000) / 100).toFixed(2)} %)
+                {totalScore > 0
+                  ? `Score: ${currentScore} / ${totalScore} (${(
+                      Math.round((currentScore / totalScore) * 10000) / 100
+                    ).toFixed(2)} %)`
+                  : 'Ungraded activity'}
               </Typography>
             </>
           ) : (
@@ -778,15 +882,21 @@ export default function TemplatePage() {
           <Box gap={2} display="flex" flexDirection="column" sx={{ height: 'auto', pt: 3 }}>
             {selectedComponentIndex !== -1 && (
               <Grid container spacing={2}>
-                <Grid xs={6}>
-                  <AppTextField
-                    label="Number of Points for Correct Answer"
-                    type="number"
-                    {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'score'], {
-                      postProcessor: parseInt,
-                    })}
-                  />
-                </Grid>
+                {!getComponents([selectedSlideIndex, selectedComponentIndex, 'props', 'ungraded']) ? (
+                  <Grid xs={6}>
+                    <AppTextField
+                      label="Number of Points for Correct Answer"
+                      type="number"
+                      {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'score'], {
+                        postProcessor: parseInt,
+                      })}
+                    />
+                  </Grid>
+                ) : (
+                  <Grid xs={6}>
+                    <Alert severity="info">This response is ungraded and does not affect the score.</Alert>
+                  </Grid>
+                )}
 
                 <Grid xs={6}>
                   <AppTextField
@@ -1064,10 +1174,11 @@ export default function TemplatePage() {
                               sx={{ borderBottom: '1px solid', borderColor: 'divider', pb: 1 }}
                             >
                               <Typography variant="caption" color="text.secondary">
-                                Page {answer.pageIndex + 1}, question {answer.componentIndex + 1}
+                                Page {answer.pageIndex + 1},{' '}
+                                {answer.ungraded ? 'ungraded response' : `question ${answer.componentIndex + 1}`}
                               </Typography>
                               <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                                {formatAnswer(answer.answer)}
+                                {answer.ungraded ? formatRichTextAnswer(answer.answer) : formatAnswer(answer.answer)}
                               </Typography>
                             </Box>
                           ))
