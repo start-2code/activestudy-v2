@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "concurrently --kill-others -n server,client -c gray,cyan \"npm run server\" \"npm run client\"",
+    "start:production": "cross-env NODE_ENV=production node server/server.js",
     "build": "react-scripts build",
     "test": "node --test server/*.test.js",
     "client": "cross-env HOST=0.0.0.0 PORT=5000 DANGEROUSLY_DISABLE_HOST_CHECK=true react-scripts start",

@@ -17,9 +17,9 @@ XDG_CONFIG_HOME = "$REPL_HOME/.config"
 channel = "stable-22_11"
 
 [deployment]
-build = ["sh", "-c", "npm run build"]
-run = ["sh", "-c", "npm run start"]
-deploymentTarget = "cloudrun"
+build = ["npm", "run", "build"]
+run = ["npm", "run", "start:production"]
+deploymentTarget = "autoscale"
 
 [languages]
 
@@ -40,6 +40,10 @@ externalPort = 3001
 [[ports]]
 localPort = 4000
 externalPort = 80
+
+[[ports]]
+localPort = 4100
+externalPort = 3003
 
 [[ports]]
 localPort = 5000
