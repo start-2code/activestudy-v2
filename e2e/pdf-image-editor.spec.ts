@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 test('teacher reviews and edits converted PDF pages before saving', async ({ page }) => {
+  let nativeDialogOpened = false;
+  page.on('dialog', async (dialog) => {
+    nativeDialogOpened = true;
+    await dialog.dismiss();
+  });
   await page.route('**/api/config', (route) => route.fulfill({ json: { success: true } }));
   await page.route('**/api/me', (route) => route.fulfill({ json: { data: { role: 'teacher' } } }));
   await page.route('**/api/uploads', (route) => route.fulfill({ json: { success: true, data: [] } }));
@@ -66,6 +71,19 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
 
   await page.getByLabel('Compare original').check();
   await page.getByLabel('Compare original').uncheck();
+
+  await page.getByRole('button', { name: 'Add text' }).click();
+  const textBounds = await canvas.boundingBox();
+  if (!textBounds) {
+    throw new Error('Editable canvas is not visible');
+  }
+  await page.mouse.click(textBounds.x + 40, textBounds.y + 40);
+  const addTextDialog = page.getByRole('dialog', { name: 'Add text to this page' });
+  await expect(addTextDialog).toBeVisible();
+  await addTextDialog.getByLabel('Text').fill('Student name');
+  await addTextDialog.getByRole('button', { name: 'Add text' }).click();
+  await expect(addTextDialog).toBeHidden();
+  expect(nativeDialogOpened).toBe(false);
 
   const saveRequest = page.waitForRequest('**/api/complete-pdf-review');
   await page.getByRole('button', { name: 'Save activity' }).click();

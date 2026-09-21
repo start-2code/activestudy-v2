@@ -86,7 +86,7 @@ export default function TemplatePage() {
   const canvasParentRef = useRef<any>();
   const canvasRef = useRef<any>();
   const pendingPageFocusRef = useRef<'first' | 'last' | null>(null);
-  const hasFocusedInitialFieldRef = useRef(false);
+  const focusedStudentPageRef = useRef<string | null>(null);
   const [minisRatio, setMinisRatio] = useState<number>(0);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isResultsDialogOpen, setIsResultsDialogOpen] = useState(false);
@@ -231,19 +231,26 @@ export default function TemplatePage() {
     }
 
     const focusTarget = pendingPageFocusRef.current;
-    pendingPageFocusRef.current = null;
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         const focusableElements = getFocusableElements();
         const targetElement =
           focusTarget === 'first' ? focusableElements[0] : focusableElements[focusableElements.length - 1];
         targetElement?.focus();
+        focusedStudentPageRef.current = `${isStudentPreview ? 'preview' : 'student'}:${selectedSlideIndex}`;
+        pendingPageFocusRef.current = null;
       });
     });
-  }, [getFocusableElements, selectedSlideIndex]);
+  }, [getFocusableElements, isStudentPreview, selectedSlideIndex]);
 
   useEffect(() => {
-    if (role !== 'student' || hasFocusedInitialFieldRef.current || !components[selectedSlideIndex]?.length) {
+    const focusKey = `${isStudentPreview ? 'preview' : 'student'}:${selectedSlideIndex}`;
+    if (
+      role !== 'student' ||
+      focusedStudentPageRef.current === focusKey ||
+      pendingPageFocusRef.current ||
+      !components[selectedSlideIndex]?.length
+    ) {
       return;
     }
 
@@ -259,7 +266,7 @@ export default function TemplatePage() {
       const firstElement = getFocusableElements()[0];
       if (firstElement) {
         firstElement.focus();
-        hasFocusedInitialFieldRef.current = true;
+        focusedStudentPageRef.current = focusKey;
         return;
       }
 
@@ -347,7 +354,7 @@ export default function TemplatePage() {
     setMinisRatio(0);
     setSelectedComponentIndex(-1);
     setShowStudentsScore(false);
-    hasFocusedInitialFieldRef.current = false;
+    focusedStudentPageRef.current = null;
 
     if (role === 'student') {
       setCurrentPage(0);

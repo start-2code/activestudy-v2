@@ -22,6 +22,7 @@ import {
   Slider,
   Stack,
   Switch,
+  TextField,
   Tooltip,
   Typography,
 } from '@mui/material';
@@ -153,6 +154,8 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
   const [exportError, setExportError] = useState<string | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
   const [zoom, setZoom] = useState(100);
+  const [pendingTextPoint, setPendingTextPoint] = useState<Point | null>(null);
+  const [annotationText, setAnnotationText] = useState('');
   const currentState = pageStates[currentIndex];
   const currentImage = images[currentIndex];
 
@@ -243,16 +246,31 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
       return;
     }
 
-    const text = window.prompt('Text to add to this page');
-    if (text?.trim()) {
-      updateCurrentState((state) => ({
-        ...state,
-        annotations: [
-          ...state.annotations,
-          { type: 'text', x: point.x, y: point.y, text: text.trim(), color: inkColor, size: 36 },
-        ],
-      }));
+    setPendingTextPoint(point);
+    setAnnotationText('');
+  };
+
+  const addTextAnnotation = () => {
+    const text = annotationText.trim();
+    if (!pendingTextPoint || !text) {
+      return;
     }
+    updateCurrentState((state) => ({
+      ...state,
+      annotations: [
+        ...state.annotations,
+        {
+          type: 'text',
+          x: pendingTextPoint.x,
+          y: pendingTextPoint.y,
+          text,
+          color: inkColor,
+          size: 36,
+        },
+      ],
+    }));
+    setPendingTextPoint(null);
+    setAnnotationText('');
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -404,6 +422,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
           </Tooltip>
           <Tooltip title="Add text">
             <IconButton
+               aria-label="Add text"
               color={tool === 'text' ? 'primary' : 'default'}
               onClick={() => setTool(tool === 'text' ? 'none' : 'text')}
               disabled={showOriginal}
@@ -611,6 +630,36 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
           {isSaving ? 'Saving activity…' : 'Save activity'}
         </Button>
       </DialogActions>
+
+      <Dialog
+        open={pendingTextPoint !== null}
+        onClose={() => setPendingTextPoint(null)}
+        aria-labelledby="add-page-text-title"
+      >
+        <DialogTitle id="add-page-text-title">Add text to this page</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            fullWidth
+            label="Text"
+            value={annotationText}
+            onChange={(event) => setAnnotationText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && annotationText.trim()) {
+                event.preventDefault();
+                addTextAnnotation();
+              }
+            }}
+            sx={{ mt: 1, minWidth: 320 }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPendingTextPoint(null)}>Cancel</Button>
+          <Button variant="contained" onClick={addTextAnnotation} disabled={!annotationText.trim()}>
+            Add text
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Dialog>
   );
 }
