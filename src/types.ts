@@ -82,6 +82,32 @@ export interface DoubleTextFieldSubType {
   };
 }
 
+export interface MenuItemSubType {
+  type: 'MenuItem';
+  props: {
+    value: string;
+    children: string;
+  };
+}
+
+export interface SelectSubType {
+  type: 'Select';
+  props: {
+    name: string;
+    value?: string;
+    sx: SxProps;
+    children?: MenuItemSubType[];
+  };
+}
+
+export interface FormControlSubType {
+  type: 'FormControl';
+  props: {
+    fullWidth?: boolean;
+    children?: SelectSubType;
+  };
+}
+
 export interface DraggableElement {
   type: 'Draggable';
   props: {
@@ -89,6 +115,11 @@ export interface DraggableElement {
     score: number;
     correctAnswers: string[];
     position: { x: number; y: number };
-    children?: RadioGroupSubType | FormGroupSubType | TextFieldSubType | DoubleTextFieldSubType;
+    children?:
+      | RadioGroupSubType
+      | FormGroupSubType
+      | TextFieldSubType
+      | DoubleTextFieldSubType
+      | FormControlSubType;
   };
 }
