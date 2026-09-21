@@ -29,13 +29,15 @@ interface Props {
 }
 
 export default function UploadsList({ list, canDelete = false, isDeleting = false, onDelete }: Props) {
-  const [visibleList, setVisibleList] = useState(list);
   const [deletingUrl, setDeletingUrl] = useState<string | null>(null);
+  const [deletedUrls, setDeletedUrls] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<{ label: string; url: string } | null>(null);
 
   useEffect(() => {
-    setVisibleList(list);
+    setDeletedUrls((currentUrls) => currentUrls.filter((url) => list.some((item) => item.url === url)));
   }, [list]);
+
+  const visibleList = list.filter(({ url }) => !deletedUrls.includes(url));
 
   const handleDelete = async () => {
     if (!onDelete || !pendingDelete) {
@@ -48,7 +50,7 @@ export default function UploadsList({ list, canDelete = false, isDeleting = fals
 
     try {
       await onDelete(url);
-      setVisibleList((currentList) => currentList.filter((item) => item.url !== url));
+      setDeletedUrls((currentUrls) => [...currentUrls, url]);
     } finally {
       setDeletingUrl(null);
     }

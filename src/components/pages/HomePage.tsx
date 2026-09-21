@@ -12,7 +12,9 @@ import FileUpload from '../atoms/FileUpload';
 import UploadsList from '../molecules/UploadsList';
 
 export default function HomePage() {
-  const { data, error, isLoading } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
+  const { data, error, isLoading, call: fetchUploads } = useEndpoint<UploadsResponseData>('/api/uploads', {
+    callOnInit: true,
+  });
   const navigate = useNavigate();
   const { role } = useRole();
   const {
@@ -68,6 +70,7 @@ export default function HomePage() {
               }
 
               await deleteUpload({ url: `/api/uploads/${encodeURIComponent(id)}` });
+              await fetchUploads();
             }}
           />
         ) : null}
