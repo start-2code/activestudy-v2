@@ -102,6 +102,19 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
   expect(movedTextBounds?.x).toBeGreaterThan(textObjectBounds.x);
   await page.getByRole('button', { name: 'Rotate selected object right' }).click();
   await expect(textObject).toHaveCSS('transform', /matrix/);
+  const rotatedTextPreview = await sharp(await textObject.screenshot()).removeAlpha().raw().toBuffer({
+    resolveWithObject: true,
+  });
+  let redPreviewPixels = 0;
+  for (let offset = 0; offset < rotatedTextPreview.data.length; offset += rotatedTextPreview.info.channels) {
+    const red = rotatedTextPreview.data[offset];
+    const green = rotatedTextPreview.data[offset + 1];
+    const blue = rotatedTextPreview.data[offset + 2];
+    if (red > 120 && red > green * 1.5 && red > blue * 1.5) {
+      redPreviewPixels++;
+    }
+  }
+  expect(redPreviewPixels).toBeGreaterThan(10);
 
   await page.evaluate(async () => {
     const canvas = document.createElement('canvas');
@@ -142,6 +155,19 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
     .toBeGreaterThan(imageLeft);
   await page.getByRole('button', { name: 'Rotate selected object left' }).click();
   await expect(pastedImage).toHaveCSS('transform', /matrix/);
+  const rotatedImagePreview = await sharp(await pastedImage.screenshot()).removeAlpha().raw().toBuffer({
+    resolveWithObject: true,
+  });
+  let greenPreviewPixels = 0;
+  for (let offset = 0; offset < rotatedImagePreview.data.length; offset += rotatedImagePreview.info.channels) {
+    const red = rotatedImagePreview.data[offset];
+    const green = rotatedImagePreview.data[offset + 1];
+    const blue = rotatedImagePreview.data[offset + 2];
+    if (green > 140 && green > red * 2 && green > blue * 1.5) {
+      greenPreviewPixels++;
+    }
+  }
+  expect(greenPreviewPixels).toBeGreaterThan(100);
   await pastedImage.focus();
   const keyboardMoveStart = await pastedImage.evaluate((element) => parseFloat(getComputedStyle(element).left));
   await page.keyboard.press('ArrowRight');

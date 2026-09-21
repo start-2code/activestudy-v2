@@ -249,8 +249,14 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
 
   useEffect(() => {
     let cancelled = false;
+    const previewState = showOriginal
+      ? initialPageState()
+      : {
+          ...currentState,
+          annotations: currentState.annotations.filter((annotation) => annotation.type === 'stroke'),
+        };
 
-    renderPage(currentImage.url, showOriginal ? initialPageState() : currentState)
+    renderPage(currentImage.url, previewState)
       .then((renderedCanvas) => {
         if (cancelled || !canvasRef.current) {
           return;
@@ -841,6 +847,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
               width: `${zoom}%`,
               minWidth: `${zoom}%`,
               position: 'relative',
+              containerType: 'inline-size',
               lineHeight: 0,
               mx: zoom <= 100 ? 'auto' : 0,
             }}
@@ -876,7 +883,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
                 />
               ) : null}
             </Box>
-            {selectableAnnotations.map((annotation) => {
+            {!showOriginal && selectableAnnotations.map((annotation) => {
               const { width, height } = getAnnotationSize(annotation);
               const isSelected = annotation.id === selectedObjectId;
 
@@ -922,8 +929,34 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
                     cursor: tool === 'none' && !showOriginal ? 'move' : 'default',
                     pointerEvents: tool === 'none' && !showOriginal && isGeometryReady ? 'auto' : 'none',
                     touchAction: 'none',
+                    overflow: 'visible',
+                    lineHeight: 1.25,
                   }}
-                />
+                >
+                  {annotation.type === 'image' ? (
+                    <Box
+                      component="img"
+                      src={annotation.src}
+                      alt=""
+                      draggable={false}
+                      sx={{ display: 'block', width: '100%', height: '100%', pointerEvents: 'none' }}
+                    />
+                  ) : (
+                    <Box
+                      component="span"
+                      sx={{
+                        display: 'block',
+                        color: annotation.color,
+                        fontSize: `${(annotation.size / canvasSize.width) * 100}cqw`,
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      {annotation.text}
+                    </Box>
+                  )}
+                </Box>
               );
             })}
           </Box>
