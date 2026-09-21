@@ -40,16 +40,32 @@ export default function useEndpoint<DataType = any>(
 
       return fetch(finalUrl, finalOpts)
         .then(async (response) => {
-          const data = await response.json();
+          const responseText = await response.text();
+          let responseData: any = null;
+
+          if (responseText) {
+            try {
+              responseData = JSON.parse(responseText);
+            } catch {
+              if (!response.ok) {
+                throw new Error(`Request failed (${response.status})`);
+              }
+              throw new Error('The server returned an invalid response');
+            }
+          }
 
           if (response.ok) {
-            return data;
+            return responseData;
           }
 
           throw new Error(
-            data?.error?.message ||
-              data?.error?.toString() ||
-              (data ? (typeof data === 'string' ? data : JSON.stringify(data)) : 'Something went wrong')
+            responseData?.error?.message ||
+              responseData?.error?.toString() ||
+              (responseData
+                ? typeof responseData === 'string'
+                  ? responseData
+                  : JSON.stringify(responseData)
+                : `Request failed (${response.status})`)
           );
         })
         .then((data) => {
@@ -79,7 +95,7 @@ export default function useEndpoint<DataType = any>(
 
   useEffect(() => {
     if (callOnInit) {
-      call().then();
+      call().catch(() => undefined);
     }
   }, []);
 
