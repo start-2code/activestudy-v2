@@ -289,6 +289,10 @@ export default function TemplatePage() {
     }
 
     const focusTarget = pendingPageFocusRef.current;
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
     let isCancelled = false;
 
     const focusPendingElement = () => {
@@ -316,7 +320,7 @@ export default function TemplatePage() {
     };
 
     const observer = new MutationObserver(focusPendingElement);
-    observer.observe(canvasRef.current, {
+    observer.observe(canvas, {
       attributes: true,
       attributeFilter: ['data-activity-rich-text'],
       childList: true,
@@ -342,6 +346,10 @@ export default function TemplatePage() {
       return;
     }
 
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
     let isCancelled = false;
 
     const focusFirstStudentElement = () => {
@@ -367,7 +375,7 @@ export default function TemplatePage() {
     };
 
     const observer = new MutationObserver(focusFirstStudentElement);
-    observer.observe(canvasRef.current, {
+    observer.observe(canvas, {
       attributes: true,
       attributeFilter: ['data-activity-rich-text'],
       childList: true,
@@ -387,6 +395,7 @@ export default function TemplatePage() {
     isStudentPreview,
     role,
     selectedSlideIndex,
+    slides.length,
     studentFocusGeneration,
   ]);
 
