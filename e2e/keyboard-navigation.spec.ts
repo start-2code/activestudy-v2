@@ -185,6 +185,19 @@ test('teacher student-preview follows configured tab order and wraps across page
   await expectConfiguredKeyboardFlow(page);
 });
 
+test('student can choose an option from a select menu', async ({ page }) => {
+  await mockActivity(page, 'student');
+  await page.goto(`/uploads/${activityId}`);
+
+  const canvas = page.getByTestId('activity-canvas');
+  const select = canvas.locator('[role="button"][tabindex="1"]');
+
+  await expect(select).toHaveText('');
+  await select.click();
+  await page.getByRole('option', { name: 'Option B' }).click();
+  await expect(select).toHaveText('Option B');
+});
+
 test('teacher tab-order edits are saved and survive a reload', async ({ page }) => {
   const getPersistedComponents = await mockActivity(page, 'teacher');
   await page.goto(`/uploads/${activityId}`);

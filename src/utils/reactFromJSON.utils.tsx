@@ -475,6 +475,7 @@ export const getComponentMapping = ({
     className,
     sx: { backgroundColor, pl, pr, pt, pb, ...sx },
     children,
+    value,
     ...props
   }: any) => {
     const { role } = useRole();
@@ -491,6 +492,7 @@ export const getComponentMapping = ({
         className={clsx(className)}
         sx={{ backgroundColor, pl, pr, pt, pb, ...sx }}
         {...props}
+        value={value ?? ''}
         SelectDisplayProps={{ tabIndex }}
         onFocus={() => role === 'teacher' && setSelectedComponentIndex?.(elemIndex)}
         onChange={(e: any) => setTextValue?.(elemIndex, e.target.value)}
