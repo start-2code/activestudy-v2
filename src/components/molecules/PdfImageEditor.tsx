@@ -509,16 +509,11 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
 
     updateCurrentState((state) => ({
       ...state,
-      annotations: state.annotations.map((annotation) => {
-        if (!('id' in annotation) || annotation.id !== selectedObjectId) {
-          return annotation;
-        }
-        const rotated = { ...annotation, rotation: annotation.rotation + degrees };
-        return {
-          ...rotated,
-          ...clampAnnotationPosition(rotated, rotated.x, rotated.y, canvasSize.width, canvasSize.height),
-        };
-      }),
+      annotations: state.annotations.map((annotation) =>
+        'id' in annotation && annotation.id === selectedObjectId
+          ? { ...annotation, rotation: annotation.rotation + degrees }
+          : annotation
+      ),
     }));
   };
 

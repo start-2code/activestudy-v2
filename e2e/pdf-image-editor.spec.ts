@@ -100,8 +100,20 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
   await page.mouse.up();
   const movedTextBounds = await textObject.boundingBox();
   expect(movedTextBounds?.x).toBeGreaterThan(textObjectBounds.x);
+  const textPositionBeforeRotation = await textObject.evaluate((element) => ({
+    left: getComputedStyle(element).left,
+    top: getComputedStyle(element).top,
+  }));
   await page.getByRole('button', { name: 'Rotate selected object right' }).click();
   await expect(textObject).toHaveCSS('transform', /matrix/);
+  await expect
+    .poll(() =>
+      textObject.evaluate((element) => ({
+        left: getComputedStyle(element).left,
+        top: getComputedStyle(element).top,
+      }))
+    )
+    .toEqual(textPositionBeforeRotation);
   const rotatedTextPreview = await sharp(await textObject.screenshot()).removeAlpha().raw().toBuffer({
     resolveWithObject: true,
   });
@@ -153,8 +165,20 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
   await expect
     .poll(() => pastedImage.evaluate((element) => parseFloat(getComputedStyle(element).left)))
     .toBeGreaterThan(imageLeft);
+  const imagePositionBeforeRotation = await pastedImage.evaluate((element) => ({
+    left: getComputedStyle(element).left,
+    top: getComputedStyle(element).top,
+  }));
   await page.getByRole('button', { name: 'Rotate selected object left' }).click();
   await expect(pastedImage).toHaveCSS('transform', /matrix/);
+  await expect
+    .poll(() =>
+      pastedImage.evaluate((element) => ({
+        left: getComputedStyle(element).left,
+        top: getComputedStyle(element).top,
+      }))
+    )
+    .toEqual(imagePositionBeforeRotation);
   const rotatedImagePreview = await sharp(await pastedImage.screenshot()).removeAlpha().raw().toBuffer({
     resolveWithObject: true,
   });
