@@ -5,9 +5,8 @@ import express from 'express';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
 import path, { dirname } from 'path';
+import { fromPath } from 'pdf2pic';
 import { fileURLToPath } from 'url';
-//import pdfParse from 'pdf-parse';
-import sharp from 'sharp';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -36,6 +35,25 @@ const setDefaultConfig = () => {
 const getConfig = () => JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
 
 const getRandomSalt = () => (Math.random() + 1).toString(36).substring(7);
+
+const convertPdfToImages = async (filePath, outputDir) => {
+  const converter = fromPath(filePath, {
+    density: 150,
+    saveFilename: 'page',
+    savePath: outputDir,
+    format: 'png',
+    width: 1200,
+    height: 1600,
+  });
+
+  converter.setGMClass?.(true);
+
+  if (!converter.bulk) {
+    throw new Error('PDF converter does not support bulk conversion');
+  }
+
+  return converter.bulk(-1);
+};
 
 app.use(bodyParser.json());
 app.use(fileUpload());
@@ -92,7 +110,7 @@ app.post('/api/convert-pdf', async (req, res) => {
   console.log(`currentUploadsDir: `, currentUploadsDir);
   fs.mkdirSync(currentUploadsDir, { recursive: true });
 
-  const fileUploadPath = path.join(currentUploadsDir, file.name);
+   const fileUploadPath = path.join(currentUploadsDir, path.basename(file.name));
 
   try {
     console.log(`Move uploaded file to uploads dir`);
@@ -110,8 +128,8 @@ app.post('/api/convert-pdf', async (req, res) => {
     const imagesUploadsDir = path.join(UPLOADS_DIR, randomDir, 'images');
     fs.mkdirSync(imagesUploadsDir, { recursive: true });
 
-    //const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
-    console.log(`Conversion complete with ${result.numPages} pages`);
+    const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
+    console.log(`Conversion complete with ${result.length} pages`);
 
     console.log(`Success, return new path`, `/${path.join('uploads', randomDir)}`);
     res.json({
