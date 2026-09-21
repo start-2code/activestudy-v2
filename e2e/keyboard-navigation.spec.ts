@@ -231,6 +231,30 @@ test('teacher can rename, add, and delete select menu options', async ({ page })
   await expect(page.getByRole('option', { name: 'Option B' })).toHaveCount(0);
 });
 
+test('teacher can add an element after an empty page and reload safely', async ({ page }) => {
+  const getPersistedComponents = await mockActivity(page, 'teacher', []);
+  await page.goto(`/uploads/${activityId}`);
+  await page.waitForTimeout(1100);
+
+  await page.getByText('2', { exact: true }).locator('../..').click();
+  const saveRequest = page.waitForRequest(
+    (request: Request) =>
+      request.method() === 'POST' && new URL(request.url()).pathname === `/api/components/${activityId}`
+  );
+  await page.getByRole('button', { name: 'Insert' }).click();
+  await page.getByText('Text Area', { exact: true }).click();
+  await saveRequest;
+
+  await expect(page.getByTestId('activity-canvas').getByRole('textbox')).toBeVisible();
+  await expect
+    .poll(() => getPersistedComponents().map((pageComponents: any[]) => pageComponents?.length))
+    .toEqual([0, 1]);
+
+  await page.reload();
+  await page.getByText('2', { exact: true }).locator('../..').click();
+  await expect(page.getByTestId('activity-canvas').getByRole('textbox')).toBeVisible();
+});
+
 test('teacher tab-order edits are saved and survive a reload', async ({ page }) => {
   const getPersistedComponents = await mockActivity(page, 'teacher');
   await page.goto(`/uploads/${activityId}`);

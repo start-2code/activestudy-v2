@@ -8,6 +8,7 @@ import { DraggableElement } from '../types';
 import {
   forEachComponent,
   isEqualStringify,
+  normalizeComponentPages,
   setWithAppend,
   setWithMerge,
   setWithRemove,
@@ -87,7 +88,7 @@ const assignMissingTabIndexes = (components: DraggableElement[][]) => {
   let nextIndex = 1;
 
   components.forEach((page) => {
-    page.forEach((component) => {
+    (page || []).forEach((component) => {
       const tabIndex = component?.props?.tabIndex;
       if (typeof tabIndex === 'number' && Number.isInteger(tabIndex) && tabIndex > 0) {
         usedIndexes.add(tabIndex);
@@ -97,7 +98,7 @@ const assignMissingTabIndexes = (components: DraggableElement[][]) => {
   });
 
   components.forEach((page) => {
-    page.forEach((component) => {
+    (page || []).forEach((component) => {
       const tabIndex = component?.props?.tabIndex;
       if (typeof tabIndex !== 'number' || !Number.isInteger(tabIndex) || tabIndex < 1) {
         while (usedIndexes.has(nextIndex)) {
@@ -121,7 +122,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     _setValue((prevValue) => {
       const nextValue = typeof valueOrCb === 'function' ? valueOrCb(prevValue) : valueOrCb;
 
-      const nextValueReIndexed = cloneDeep(nextValue);
+      const nextValueReIndexed = cloneDeep(normalizeComponentPages(nextValue));
 
       assignMissingTabIndexes(nextValueReIndexed);
 
@@ -144,7 +145,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
         const nextValue = cloneDeep(prevValue);
         const flattened = nextValue
           .flatMap((page, pageIndex) =>
-            page.map((component, pageComponentIndex) => ({
+            (page || []).map((component, pageComponentIndex) => ({
               component,
               pageIndex,
               pageComponentIndex,

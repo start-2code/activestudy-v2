@@ -30,6 +30,16 @@ export const setWithMerge = (target: any, path: string | string[], value: any) =
   set(target, path, finalValue);
 };
 
+export const normalizeComponentPages = (components: any): DraggableElement[][] => {
+  if (!Array.isArray(components)) {
+    return [[]];
+  }
+
+  return Array.from({ length: Math.max(components.length, 1) }, (_, pageIndex) =>
+    Array.isArray(components[pageIndex]) ? components[pageIndex] : []
+  );
+};
+
 export const setWithAppend = (target: any, path: string | string[], index?: number, value?: any) => {
   let oldValue = get(target, path);
 

@@ -33,6 +33,14 @@ interface Props {
 
 export default function SecondaryToolbar({ children, role, settings, patchSettings, isLoading }: Props) {
   const { value: components, addToArray, selectedSlideIndex, setSelectedComponentIndex } = useToolbarElemProps();
+  const addElement = (element: any) => {
+    const nextComponentIndex = Array.isArray(components?.[selectedSlideIndex])
+      ? components[selectedSlideIndex].length
+      : 0;
+
+    addToArray([selectedSlideIndex], undefined, element);
+    setSelectedComponentIndex(nextComponentIndex);
+  };
 
   return (
     <Box
@@ -115,12 +123,7 @@ export default function SecondaryToolbar({ children, role, settings, patchSettin
                   icon: <CheckBoxIcon />,
                   label: 'Checkbox / Multiselect',
                   onClick: () => {
-                    addToArray(
-                      [selectedSlideIndex],
-                      undefined,
-                      draggableCheckboxGroupTemplate({ defaultScore: settings?.defaultScore })
-                    );
-                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                    addElement(draggableCheckboxGroupTemplate({ defaultScore: settings?.defaultScore }));
                   },
                   disabled: isLoading,
                 },
@@ -128,12 +131,7 @@ export default function SecondaryToolbar({ children, role, settings, patchSettin
                   icon: <RadioButtonCheckedIcon />,
                   label: 'Multiple Choice',
                   onClick: () => {
-                    addToArray(
-                      [selectedSlideIndex],
-                      undefined,
-                      draggableRadioGroupTemplate({ defaultScore: settings?.defaultScore })
-                    );
-                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                    addElement(draggableRadioGroupTemplate({ defaultScore: settings?.defaultScore }));
                   },
                   disabled: isLoading,
                 },
@@ -141,12 +139,7 @@ export default function SecondaryToolbar({ children, role, settings, patchSettin
                   icon: <TitleIcon />,
                   label: 'Text Area',
                   onClick: () => {
-                    addToArray(
-                      [selectedSlideIndex],
-                      undefined,
-                      draggableTextAreaTemplate({ defaultScore: settings?.defaultScore })
-                    );
-                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                    addElement(draggableTextAreaTemplate({ defaultScore: settings?.defaultScore }));
                   },
                   disabled: isLoading,
                 },
@@ -154,8 +147,7 @@ export default function SecondaryToolbar({ children, role, settings, patchSettin
                   icon: <NotesIcon />,
                   label: 'Free-form rich text (ungraded)',
                   onClick: () => {
-                    addToArray([selectedSlideIndex], undefined, draggableRichTextTemplate());
-                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                    addElement(draggableRichTextTemplate());
                   },
                   disabled: isLoading,
                 },
@@ -163,12 +155,7 @@ export default function SecondaryToolbar({ children, role, settings, patchSettin
                   icon: <TextFieldsIcon />,
                   label: 'Double Text Area',
                   onClick: () => {
-                    addToArray(
-                      [selectedSlideIndex],
-                      undefined,
-                      draggableDoubleTextAreaTemplate({ defaultScore: settings?.defaultScore })
-                    );
-                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                    addElement(draggableDoubleTextAreaTemplate({ defaultScore: settings?.defaultScore }));
                   },
                   disabled: isLoading,
                 },
@@ -176,12 +163,7 @@ export default function SecondaryToolbar({ children, role, settings, patchSettin
                   icon: <MenuIcon />,
                   label: 'Select Menu',
                   onClick: () => {
-                    addToArray(
-                      [selectedSlideIndex],
-                      undefined,
-                      draggableSelectTemplate({ defaultScore: settings?.defaultScore })
-                    );
-                    setSelectedComponentIndex(components?.[selectedSlideIndex]?.length);
+                    addElement(draggableSelectTemplate({ defaultScore: settings?.defaultScore }));
                   },
                   disabled: isLoading,
                 },
