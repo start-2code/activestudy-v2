@@ -44,6 +44,7 @@ interface ToolbarElemPropsContextType {
   setSelectedSlideIndex: Dispatch<SetStateAction<number>>;
   selectedComponentIndex: number;
   setSelectedComponentIndex: Dispatch<SetStateAction<number>>;
+  setTabIndex: (componentIndex: number, tabIndex: number) => void;
   resizedComponentIndex: number;
   setResizedComponentIndex: Dispatch<SetStateAction<number>>;
   totalScore: number;
@@ -69,6 +70,7 @@ const ToolbarElemPropsContext = createContext<ToolbarElemPropsContextType>({
   setSelectedSlideIndex: () => {},
   selectedComponentIndex: -1,
   setSelectedComponentIndex: () => {},
+  setTabIndex: () => {},
   resizedComponentIndex: -1,
   setResizedComponentIndex: () => {},
   totalScore: 0,
@@ -80,6 +82,36 @@ const ToolbarElemPropsContext = createContext<ToolbarElemPropsContextType>({
 
 const defaultValue: DraggableElement[][] = [[]];
 
+const assignMissingTabIndexes = (components: DraggableElement[][]) => {
+  const usedIndexes = new Set<number>();
+  let nextIndex = 1;
+
+  components.forEach((page) => {
+    page.forEach((component) => {
+      const tabIndex = component?.props?.tabIndex;
+      if (Number.isInteger(tabIndex) && tabIndex > 0) {
+        usedIndexes.add(tabIndex);
+        nextIndex = Math.max(nextIndex, tabIndex + 1);
+      }
+    });
+  });
+
+  components.forEach((page) => {
+    page.forEach((component) => {
+      if (!Number.isInteger(component?.props?.tabIndex) || component.props.tabIndex < 1) {
+        while (usedIndexes.has(nextIndex)) {
+          nextIndex++;
+        }
+        component.props.tabIndex = nextIndex;
+        usedIndexes.add(nextIndex);
+        nextIndex++;
+      }
+    });
+  });
+
+  return components;
+};
+
 export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
   const { role } = useRole();
   const [value, _setValue] = useState<DraggableElement[][]>(defaultValue);
@@ -90,18 +122,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
       const nextValueReIndexed = cloneDeep(nextValue);
 
-      let tabIndexCounter = 1;
-
-      for (let pageIdx = 0; pageIdx < nextValueReIndexed.length; pageIdx++) {
-        const page = nextValueReIndexed[pageIdx];
-
-        for (let elemIdx = 0; elemIdx < page.length; elemIdx++) {
-          const elem = page[elemIdx];
-
-          elem.props.tabIndex = tabIndexCounter;
-          tabIndexCounter++;
-        }
-      }
+      assignMissingTabIndexes(nextValueReIndexed);
 
       if (!isEqualStringify(nextValueReIndexed, nextValue)) {
         return nextValueReIndexed;
@@ -115,6 +136,40 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
   const [selectedComponentIndex, setSelectedComponentIndex] = useState<number>(-1);
   const [resizedComponentIndex, setResizedComponentIndex] = useState<number>(-1);
   const [copiedComponent, setCopiedComponent] = useState<DraggableElement | null>(null);
+
+  const setTabIndex = useCallback(
+    (componentIndex: number, requestedTabIndex: number) => {
+      setValue((prevValue) => {
+        const nextValue = cloneDeep(prevValue);
+        const flattened = nextValue.flatMap((page, pageIndex) =>
+          page.map((component, pageComponentIndex) => ({
+            component,
+            pageIndex,
+            pageComponentIndex,
+          }))
+        );
+        const selected = flattened.findIndex(
+          ({ pageIndex, pageComponentIndex }) =>
+            pageIndex === selectedSlideIndex && pageComponentIndex === componentIndex
+        );
+
+        if (selected === -1) {
+          return prevValue;
+        }
+
+        const nextPosition = Math.max(0, Math.min(flattened.length - 1, Math.round(requestedTabIndex) - 1));
+        const [selectedComponent] = flattened.splice(selected, 1);
+        flattened.splice(nextPosition, 0, selectedComponent);
+
+        flattened.forEach(({ component }, index) => {
+          component.props.tabIndex = index + 1;
+        });
+
+        return nextValue;
+      });
+    },
+    [selectedSlideIndex, setValue]
+  );
 
   const getValue = useCallback(
     (path: string | any[]): any => {
@@ -359,6 +414,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
       setSelectedSlideIndex,
       selectedComponentIndex,
       setSelectedComponentIndex,
+      setTabIndex,
       resizedComponentIndex,
       setResizedComponentIndex,
       totalScore,
@@ -383,6 +439,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
     setSelectedSlideIndex,
     selectedComponentIndex,
     setSelectedComponentIndex,
+    setTabIndex,
     resizedComponentIndex,
     setResizedComponentIndex,
     totalScore,

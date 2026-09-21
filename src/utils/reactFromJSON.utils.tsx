@@ -143,9 +143,9 @@ const Control = ({
 }) => {
   switch (control.type) {
     case 'Radio':
-      return <Radio disabled={disabled} {...props} />;
+      return <Radio disabled={disabled} tabIndex={tabIndex} {...props} />;
     case 'Checkbox':
-      return <Checkbox disabled={disabled} {...props} />;
+      return <Checkbox disabled={disabled} tabIndex={tabIndex} {...props} />;
     default:
       return null;
   }
@@ -460,6 +460,7 @@ export const getComponentMapping = ({
         className={clsx(className)}
         sx={{ backgroundColor, pl, pr, pt, pb, ...sx }}
         {...props}
+        tabIndex={tabIndex}
         onFocus={(e) => setSelectedComponentIndex?.(elemIndex)}
         onChange={(e: any) => setTextValue?.(elemIndex, e.target.value)}
       >
@@ -498,7 +499,7 @@ export const getComponentMapping = ({
     ...props
   }: any) => {
     const inputProps = useMemo(() => {
-      return { sx: { width: '100%', height: '100% !important' } };
+      return { sx: { width: '100%', height: '100% !important' }, tabIndex };
     }, []);
 
     const InputProps = useMemo(() => {
@@ -556,9 +557,9 @@ export const getComponentMapping = ({
       }
     }, [inputValues]);
 
-    const inputProps = useMemo(() => {
-      return { sx: { width: '100%', height: '100% !important' } };
-    }, []);
+     const inputProps = useMemo(() => {
+       return { sx: { width: '100%', height: '100% !important' }, tabIndex };
+     }, [tabIndex]);
 
     const InputProps = useMemo(() => {
       return { sx: { width: '100%', height: '100%', pl, pr, pt, pb, backgroundColor } };
@@ -585,7 +586,7 @@ export const getComponentMapping = ({
             fullWidth
             disabled={renderType === 'mini'}
             className={clsx(className)}
-            inputProps={inputProps}
+             inputProps={inputProps}
             InputProps={InputProps}
             sx={textFieldXs}
             value={inputValues[item] || ''}

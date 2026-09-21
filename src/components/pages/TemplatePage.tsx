@@ -106,6 +106,7 @@ export default function TemplatePage() {
     setSelectedSlideIndex,
     selectedComponentIndex,
     setSelectedComponentIndex,
+    setTabIndex,
     resizedComponentIndex,
     setResizedComponentIndex,
     totalScore,
@@ -613,6 +614,21 @@ export default function TemplatePage() {
                     {...getToolbarElemProps([selectedSlideIndex, selectedComponentIndex, 'props', 'score'], {
                       postProcessor: parseInt,
                     })}
+                  />
+                </Grid>
+
+                <Grid xs={6}>
+                  <AppTextField
+                    label="Tab order"
+                    type="number"
+                    inputProps={{ min: 1, step: 1 }}
+                    value={getComponents([selectedSlideIndex, selectedComponentIndex, 'props', 'tabIndex']) || ''}
+                    onChange={(event: any) => {
+                      const nextTabIndex = Number.parseInt(event.target.value, 10);
+                      if (Number.isInteger(nextTabIndex) && nextTabIndex > 0) {
+                        setTabIndex(selectedComponentIndex, nextTabIndex);
+                      }
+                    }}
                   />
                 </Grid>
 
