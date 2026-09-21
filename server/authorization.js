@@ -4,3 +4,10 @@ export const requireTeacher = (req, res, next) => {
   }
   next();
 };
+
+export const requireStudent = (req, res, next) => {
+  if (req.userRole !== 'student') {
+    return res.status(403).json({ success: false, error: 'Only students can perform this action' });
+  }
+  next();
+};

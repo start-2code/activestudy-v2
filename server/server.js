@@ -12,22 +12,28 @@ import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { promisify } from 'util';
 
-import { requireTeacher } from './authorization.js';
+import { requireStudent, requireTeacher } from './authorization.js';
+import { getComponents, saveComponents } from './componentStorage.js';
+import {
+  deleteStoredActivityData,
+  getStoredStudentResult,
+  renameStoredActivityData,
+  upsertStoredStudentResult,
+} from './database.js';
 import {
   createActivity,
   deleteActivity,
   getActivityFile,
-  getComponents,
   listActivities,
   migrateLocalUploads,
   renameActivity,
-  saveComponents,
 } from './googleDriveStorage.js';
 import {
   CLERK_PROXY_PATH,
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from './middlewares/clerkProxyMiddleware.js';
+import { calculateStudentResult } from './studentResults.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -263,6 +269,7 @@ app.delete('/api/uploads/:id', requireAuth, requireTeacher, async (req, res) => 
       res.status(404).json({ success: false, error: 'Upload not found' });
       return;
     }
+    await deleteStoredActivityData(id);
     res.json({ success: true });
   } catch (error) {
     console.error('Unable to delete Google Drive upload', error);
@@ -306,6 +313,7 @@ app.post('/api/uploads/:id', requireAuth, requireTeacher, async (req, res) => {
       return;
     }
 
+    await renameStoredActivityData(id, nextId.trim());
     res.json({ success: true });
   } catch (error) {
     console.error('Unable to rename Google Drive upload', error);
@@ -322,7 +330,7 @@ app.get('/api/components/:id', requireAuth, async (req, res) => {
     const result = await getComponents(id);
     res.json({ success: true, data: result.components });
   } catch (error) {
-    console.error('Unable to read components from Google Drive', error);
+    console.error('Unable to read activity configuration', error);
     res.status(502).json({ success: false, error: 'Unable to read activity data' });
   }
 });
@@ -342,8 +350,45 @@ app.post('/api/components/:id', requireAuth, requireTeacher, async (req, res) =>
     }
     res.json({ success: true });
   } catch (error) {
-    console.error('Unable to save components to Google Drive', error);
+    console.error('Unable to save components to PostgreSQL', error);
     res.status(502).json({ success: false, error: 'Unable to save activity data' });
+  }
+});
+
+app.get('/api/results/:id', requireAuth, requireStudent, async (req, res) => {
+  try {
+    const result = await getStoredStudentResult(req.params.id, req.userId);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Unable to read student result from PostgreSQL', error);
+    res.status(502).json({ success: false, error: 'Unable to read activity result' });
+  }
+});
+
+app.post('/api/results/:id', requireAuth, requireStudent, async (req, res) => {
+  const submission = req.body?.components;
+  if (!Array.isArray(submission)) {
+    res.status(400).json({ success: false, error: 'Activity answers are required' });
+    return;
+  }
+
+  try {
+    const configuration = await getComponents(req.params.id);
+    if (!configuration.activityFound) {
+      res.status(404).json({ success: false, error: 'Activity not found' });
+      return;
+    }
+
+    const calculated = calculateStudentResult(configuration.components, submission);
+    const saved = await upsertStoredStudentResult({
+      activityId: req.params.id,
+      userId: req.userId,
+      ...calculated,
+    });
+    res.json({ success: true, data: saved });
+  } catch (error) {
+    console.error('Unable to save student result to PostgreSQL', error);
+    res.status(502).json({ success: false, error: 'Unable to save activity result' });
   }
 });
 

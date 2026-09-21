@@ -136,6 +136,7 @@ export default function TemplatePage() {
   });
 
   const saveComponents = useEndpoint<ResponseData>(`/api/components/${id}`, { method: 'POST' });
+  const saveStudentResult = useEndpoint<ResponseData>(`/api/results/${id}`, { method: 'POST' });
 
   useEffect(() => {
     if (!canvasParentRef.current || !canvasRef.current) {
@@ -376,7 +377,14 @@ export default function TemplatePage() {
               </Typography>
             </>
           ) : (
-            <ActionButton onClick={() => setShowStudentsScore(true)}>Get my score</ActionButton>
+            <ActionButton
+              onClick={() => {
+                setShowStudentsScore(true);
+                saveStudentResult.call({ data: { components } }).catch(() => undefined);
+              }}
+            >
+              Get my score
+            </ActionButton>
           )}
         </PrimaryToolbar>
         <SecondaryToolbar role={role} settings={settings} patchSettings={patchSettings} isLoading={isLoading} >
@@ -409,7 +417,7 @@ export default function TemplatePage() {
 
       <Grid xs={12}>
         <ErrorOrLoading
-          error={error || fetchComponents.error || saveComponents.error}
+          error={error || fetchComponents.error || saveComponents.error || saveStudentResult.error}
           isLoading={isLoading || fetchComponents.isLoading}
           sx={{ pb: 1 }}
         />
