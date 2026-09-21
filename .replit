@@ -15,6 +15,7 @@ XDG_CONFIG_HOME = "$REPL_HOME/.config"
 
 [nix]
 channel = "stable-22_11"
+packages = ["poppler_utils"]
 
 [deployment]
 build = ["npm", "run", "build"]
