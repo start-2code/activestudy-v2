@@ -1,6 +1,6 @@
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import { Box, Button, Chip, Container, Paper, Stack, Typography } from '@mui/material';
@@ -28,7 +28,7 @@ const features = [
 export default function LandingPage({ isSignedIn = false }: { isSignedIn?: boolean }) {
   return (
     <Box className="LandingPage">
-      <Container maxWidth="lg">
+      <Container maxWidth="lg" className="LandingPage-container">
         <Stack direction="row" alignItems="center" justifyContent="space-between" className="LandingPage-header">
           <Typography variant="h6" fontWeight={800} letterSpacing="-0.03em">
             Active Study

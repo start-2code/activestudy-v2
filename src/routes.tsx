@@ -1,5 +1,5 @@
-import LandingPage from './components/pages/LandingPage';
 import HomePage from './components/pages/HomePage';
+import LandingPage from './components/pages/LandingPage';
 import TemplatePage from './components/pages/TemplatePage';
 
 export interface Route {
