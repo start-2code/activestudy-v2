@@ -917,8 +917,6 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
                     top: `${(annotation.y / canvasSize.height) * 100}%`,
                     width: `${(width / canvasSize.width) * 100}%`,
                     height: `${(height / canvasSize.height) * 100}%`,
-                    transform: `rotate(${annotation.rotation}deg)`,
-                    transformOrigin: 'center',
                     border: isSelected ? '2px dashed #1976d2' : '2px solid transparent',
                     bgcolor: isSelected ? 'rgba(25, 118, 210, 0.08)' : 'transparent',
                     cursor: tool === 'none' && !showOriginal ? 'move' : 'default',
@@ -934,7 +932,14 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
                       src={annotation.src}
                       alt=""
                       draggable={false}
-                      sx={{ display: 'block', width: '100%', height: '100%', pointerEvents: 'none' }}
+                      sx={{
+                        display: 'block',
+                        width: '100%',
+                        height: '100%',
+                        transform: `rotate(${annotation.rotation}deg)`,
+                        transformOrigin: 'center',
+                        pointerEvents: 'none',
+                      }}
                     />
                   ) : (
                     <Box
@@ -945,6 +950,8 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
                         fontSize: `${(annotation.size / canvasSize.width) * 100}cqw`,
                         fontWeight: 600,
                         whiteSpace: 'nowrap',
+                        transform: `rotate(${annotation.rotation}deg)`,
+                        transformOrigin: 'center',
                         pointerEvents: 'none',
                       }}
                     >

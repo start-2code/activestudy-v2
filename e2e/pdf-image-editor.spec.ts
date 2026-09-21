@@ -105,7 +105,7 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
     top: getComputedStyle(element).top,
   }));
   await page.getByRole('button', { name: 'Rotate selected object right' }).click();
-  await expect(textObject).toHaveCSS('transform', /matrix/);
+  await expect(textObject.locator('span')).toHaveCSS('transform', /matrix/);
   await expect
     .poll(() =>
       textObject.evaluate((element) => ({
@@ -170,7 +170,7 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
     top: getComputedStyle(element).top,
   }));
   await page.getByRole('button', { name: 'Rotate selected object left' }).click();
-  await expect(pastedImage).toHaveCSS('transform', /matrix/);
+  await expect(pastedImage.locator('img')).toHaveCSS('transform', /matrix/);
   await expect
     .poll(() =>
       pastedImage.evaluate((element) => ({
