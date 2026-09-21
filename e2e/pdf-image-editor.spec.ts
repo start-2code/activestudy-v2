@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import sharp from 'sharp';
 
 test('teacher reviews and edits converted PDF pages before saving', async ({ page }) => {
   let nativeDialogOpened = false;
@@ -31,7 +32,7 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
     route.fulfill({ json: { success: true, data: null } })
   );
 
-  await page.goto('/');
+  await page.goto('/dashboard');
   await page.locator('input[type="file"]').setInputFiles({
     name: 'worksheet.pdf',
     mimeType: 'application/pdf',
@@ -44,7 +45,6 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
   const canvas = page.getByLabel('Editable PDF page 1');
   await expect(canvas).toBeVisible();
 
-  await page.getByRole('button', { name: 'Rotate right' }).click();
   const initialBounds = await canvas.boundingBox();
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await expect.poll(async () => (await canvas.boundingBox())?.width || 0).toBeGreaterThan(initialBounds?.width || 0);
@@ -55,12 +55,12 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
   if (!cropBounds) {
     throw new Error('Editable canvas is not visible');
   }
-  await page.mouse.move(cropBounds.x + cropBounds.width * 0.2, cropBounds.y + cropBounds.height * 0.2);
+  await page.mouse.move(cropBounds.x + 30, cropBounds.y + 30);
   await page.mouse.down();
-  await page.mouse.move(cropBounds.x + cropBounds.width * 0.8, cropBounds.y + cropBounds.height * 0.8);
+  await page.mouse.move(cropBounds.x + 140, cropBounds.y + 140);
   await page.mouse.up();
   const anchoredSelection = await page.getByTestId('erase-selection').boundingBox();
-  await page.mouse.move(cropBounds.x + cropBounds.width * 0.4, cropBounds.y + cropBounds.height * 0.4);
+  await page.mouse.move(cropBounds.x + 80, cropBounds.y + 80);
   expect(await page.getByTestId('erase-selection').boundingBox()).toEqual(anchoredSelection);
   await page.getByRole('button', { name: 'Delete selected area' }).last().click();
 
@@ -85,9 +85,91 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
   await expect(addTextDialog).toBeHidden();
   expect(nativeDialogOpened).toBe(false);
 
+  const textObject = page.getByRole('button', { name: 'Text: Student name, selected' });
+  await expect(textObject).toBeVisible();
+  const textObjectBounds = await textObject.boundingBox();
+  if (!textObjectBounds) {
+    throw new Error('Added text is not selectable');
+  }
+  await page.mouse.move(textObjectBounds.x + textObjectBounds.width / 2, textObjectBounds.y + textObjectBounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    textObjectBounds.x + textObjectBounds.width / 2 + 30,
+    textObjectBounds.y + textObjectBounds.height / 2 + 20
+  );
+  await page.mouse.up();
+  const movedTextBounds = await textObject.boundingBox();
+  expect(movedTextBounds?.x).toBeGreaterThan(textObjectBounds.x);
+  await page.getByRole('button', { name: 'Rotate selected object right' }).click();
+  await expect(textObject).toHaveCSS('transform', /matrix/);
+
+  await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 80;
+    canvas.height = 40;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      throw new Error('Canvas is unavailable');
+    }
+    context.fillStyle = '#00c850';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((value) => (value ? resolve(value) : reject(new Error('Unable to create test image'))), 'image/png')
+    );
+    const image = new File([blob], 'clipboard-image.png', { type: 'image/png' });
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(image);
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData }));
+  });
+
+  await expect(page.getByText('Image pasted. Drag it to reposition or use the rotate controls.')).toBeVisible();
+  const pastedImage = page.getByRole('button', { name: 'Pasted image, selected' });
+  await expect(pastedImage).toBeVisible();
+  await pastedImage.scrollIntoViewIfNeeded();
+  const imageBounds = await pastedImage.boundingBox();
+  if (!imageBounds) {
+    throw new Error('Pasted image is not selectable');
+  }
+  const imageLeft = await pastedImage.evaluate((element) => parseFloat(getComputedStyle(element).left));
+  await page.mouse.move(imageBounds.x + imageBounds.width / 2, imageBounds.y + imageBounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(imageBounds.x + imageBounds.width / 2 + 25, imageBounds.y + imageBounds.height / 2 + 15, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expect
+    .poll(() => pastedImage.evaluate((element) => parseFloat(getComputedStyle(element).left)))
+    .toBeGreaterThan(imageLeft);
+  await page.getByRole('button', { name: 'Rotate selected object left' }).click();
+  await expect(pastedImage).toHaveCSS('transform', /matrix/);
+  await pastedImage.focus();
+  const keyboardMoveStart = await pastedImage.evaluate((element) => parseFloat(getComputedStyle(element).left));
+  await page.keyboard.press('ArrowRight');
+  await expect
+    .poll(() => pastedImage.evaluate((element) => parseFloat(getComputedStyle(element).left)))
+    .toBeGreaterThan(keyboardMoveStart);
+
   const saveRequest = page.waitForRequest('**/api/complete-pdf-review');
   await page.getByRole('button', { name: 'Save activity' }).click();
   const request = await saveRequest;
   expect(request.method()).toBe('POST');
-  expect(request.postDataBuffer()?.toString()).toContain('page-1.png');
+  const requestBody = request.postDataBuffer();
+  expect(requestBody?.toString()).toContain('page-1.png');
+  if (!requestBody) {
+    throw new Error('Edited page was not uploaded');
+  }
+  const pngStart = requestBody.indexOf(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const pngEndMarker = Buffer.from([0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
+  const pngEnd = requestBody.indexOf(pngEndMarker, pngStart);
+  expect(pngStart).toBeGreaterThan(-1);
+  expect(pngEnd).toBeGreaterThan(pngStart);
+  const exportedPage = requestBody.subarray(pngStart, pngEnd + pngEndMarker.length);
+  const { data: pixels, info } = await sharp(exportedPage).raw().toBuffer({ resolveWithObject: true });
+  let coloredPixels = 0;
+  for (let offset = 0; offset < pixels.length; offset += info.channels) {
+    if (pixels[offset] < 245 || pixels[offset + 1] < 245 || pixels[offset + 2] < 245) {
+      coloredPixels++;
+    }
+  }
+  expect(coloredPixels).toBeGreaterThan(100);
 });

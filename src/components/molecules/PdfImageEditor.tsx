@@ -26,7 +26,8 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import React, { PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import React, { PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 
 export interface PdfReviewImage {
   name: string;
@@ -55,7 +56,53 @@ interface CropArea {
 
 type Annotation =
   | { type: 'stroke'; points: Point[]; color: string; width: number }
-  | { type: 'text'; x: number; y: number; text: string; color: string; size: number };
+  | {
+      id: string;
+      type: 'text';
+      x: number;
+      y: number;
+      rotation: number;
+      text: string;
+      color: string;
+      size: number;
+    }
+  | {
+      id: string;
+      type: 'image';
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      rotation: number;
+      src: string;
+    };
+
+type SelectableAnnotation = Extract<Annotation, { id: string }>;
+
+const getAnnotationSize = (annotation: SelectableAnnotation) =>
+  annotation.type === 'image'
+    ? { width: annotation.width, height: annotation.height }
+    : {
+        width: Math.max(80, annotation.text.length * annotation.size * 0.62),
+        height: annotation.size * 1.25,
+      };
+
+const clampAnnotationPosition = (
+  annotation: SelectableAnnotation,
+  x: number,
+  y: number,
+  pageWidth: number,
+  pageHeight: number
+) => {
+  const { width, height } = getAnnotationSize(annotation);
+  const angle = (annotation.rotation * Math.PI) / 180;
+  const rotatedHalfWidth = (Math.abs(Math.cos(angle)) * width + Math.abs(Math.sin(angle)) * height) / 2;
+  const rotatedHalfHeight = (Math.abs(Math.sin(angle)) * width + Math.abs(Math.cos(angle)) * height) / 2;
+  const centerX = Math.max(rotatedHalfWidth, Math.min(pageWidth - rotatedHalfWidth, x + width / 2));
+  const centerY = Math.max(rotatedHalfHeight, Math.min(pageHeight - rotatedHalfHeight, y + height / 2));
+
+  return { x: centerX - width / 2, y: centerY - height / 2 };
+};
 
 interface PageState {
   rotation: number;
@@ -106,12 +153,12 @@ const renderPage = async (imageUrl: string, state: PageState) => {
   context.restore();
   context.filter = 'none';
 
-  state.annotations.forEach((annotation) => {
+  for (const annotation of state.annotations) {
     context.save();
-    context.fillStyle = annotation.color;
-    context.strokeStyle = annotation.color;
 
     if (annotation.type === 'stroke' && annotation.points.length) {
+      context.fillStyle = annotation.color;
+      context.strokeStyle = annotation.color;
       context.lineCap = 'round';
       context.lineJoin = 'round';
       context.lineWidth = annotation.width;
@@ -120,13 +167,28 @@ const renderPage = async (imageUrl: string, state: PageState) => {
       annotation.points.slice(1).forEach((point) => context.lineTo(point.x, point.y));
       context.stroke();
     } else if (annotation.type === 'text') {
+      const { width, height } = getAnnotationSize(annotation);
+      context.fillStyle = annotation.color;
+      context.translate(annotation.x + width / 2, annotation.y + height / 2);
+      context.rotate((annotation.rotation * Math.PI) / 180);
       context.font = `600 ${annotation.size}px sans-serif`;
       context.textBaseline = 'top';
-      context.fillText(annotation.text, annotation.x, annotation.y);
+      context.fillText(annotation.text, -width / 2, -height / 2);
+    } else if (annotation.type === 'image') {
+      const pastedImage = await loadImage(annotation.src);
+      context.translate(annotation.x + annotation.width / 2, annotation.y + annotation.height / 2);
+      context.rotate((annotation.rotation * Math.PI) / 180);
+      context.drawImage(
+        pastedImage,
+        -annotation.width / 2,
+        -annotation.height / 2,
+        annotation.width,
+        annotation.height
+      );
     }
 
     context.restore();
-  });
+  }
 
   state.erasures.forEach((area) => {
     context.fillStyle = '#fff';
@@ -145,6 +207,13 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isDrawingRef = useRef(false);
   const isSelectingRef = useRef(false);
+  const objectDragRef = useRef<{
+    id: string;
+    pointerX: number;
+    pointerY: number;
+    objectX: number;
+    objectY: number;
+  } | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [pageStates, setPageStates] = useState<PageState[]>(() => images.map(initialPageState));
   const [tool, setTool] = useState<Tool>('none');
@@ -156,12 +225,27 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
   const [zoom, setZoom] = useState(100);
   const [pendingTextPoint, setPendingTextPoint] = useState<Point | null>(null);
   const [annotationText, setAnnotationText] = useState('');
+  const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
+  const [canvasSize, setCanvasSize] = useState({ width: 1, height: 1 });
+  const [renderedPageKey, setRenderedPageKey] = useState<string | null>(null);
+  const [pasteMessage, setPasteMessage] = useState<string | null>(null);
   const currentState = pageStates[currentIndex];
   const currentImage = images[currentIndex];
+  const currentPageKey = `${currentIndex}:${currentState.rotation}`;
+  const isGeometryReady = renderedPageKey === currentPageKey;
 
-  const updateCurrentState = (update: (state: PageState) => PageState) => {
+  const updateCurrentState = useCallback((update: (state: PageState) => PageState) => {
     setPageStates((states) => states.map((state, index) => (index === currentIndex ? update(state) : state)));
-  };
+  }, [currentIndex]);
+
+  const selectableAnnotations = useMemo(
+    () => currentState.annotations.filter((annotation): annotation is SelectableAnnotation => 'id' in annotation),
+    [currentState.annotations]
+  );
+  const selectedObject = useMemo(
+    () => selectableAnnotations.find((annotation) => annotation.id === selectedObjectId) || null,
+    [selectableAnnotations, selectedObjectId]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -175,6 +259,8 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
         canvasRef.current.width = renderedCanvas.width;
         canvasRef.current.height = renderedCanvas.height;
         canvasRef.current.getContext('2d')?.drawImage(renderedCanvas, 0, 0);
+        setCanvasSize({ width: renderedCanvas.width, height: renderedCanvas.height });
+        setRenderedPageKey(`${currentIndex}:${currentState.rotation}`);
       })
       .catch((error) => {
         if (!cancelled) {
@@ -185,13 +271,15 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     return () => {
       cancelled = true;
     };
-  }, [currentImage.url, currentState, showOriginal]);
+  }, [currentImage.url, currentIndex, currentState, showOriginal]);
 
   useEffect(() => {
     setTool('none');
     setSelectionStart(null);
     setSelectionEnd(null);
     setShowOriginal(false);
+    setSelectedObjectId(null);
+    setPasteMessage(null);
   }, [currentIndex]);
 
   const getCanvasPoint = (event: PointerEvent<HTMLDivElement>) => {
@@ -255,22 +343,202 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     if (!pendingTextPoint || !text) {
       return;
     }
+    const id = uuidv4();
     updateCurrentState((state) => ({
       ...state,
       annotations: [
         ...state.annotations,
         {
+          id,
           type: 'text',
           x: pendingTextPoint.x,
           y: pendingTextPoint.y,
+          rotation: 0,
           text,
           color: inkColor,
           size: 36,
         },
       ],
     }));
+    setSelectedObjectId(id);
     setPendingTextPoint(null);
     setAnnotationText('');
+    setTool('none');
+  };
+
+  const addPastedImage = useCallback(
+    (file: File) => {
+      if (!isGeometryReady) {
+        setPasteMessage('Please wait for the current page to finish rendering, then paste again.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => setPasteMessage('Unable to read the pasted image.');
+      reader.onload = async () => {
+        if (typeof reader.result !== 'string') {
+          setPasteMessage('Unable to read the pasted image.');
+          return;
+        }
+
+        try {
+          const image = await loadImage(reader.result);
+          const pageWidth = canvasRef.current?.width || canvasSize.width;
+          const pageHeight = canvasRef.current?.height || canvasSize.height;
+          const scale = Math.min(1, (pageWidth * 0.45) / image.naturalWidth, (pageHeight * 0.45) / image.naturalHeight);
+          const width = Math.max(40, image.naturalWidth * scale);
+          const height = Math.max(40, image.naturalHeight * scale);
+          const id = uuidv4();
+
+          updateCurrentState((state) => ({
+            ...state,
+            annotations: [
+              ...state.annotations,
+              {
+                id,
+                type: 'image',
+                x: (pageWidth - width) / 2,
+                y: (pageHeight - height) / 2,
+                width,
+                height,
+                rotation: 0,
+                src: reader.result as string,
+              },
+            ],
+          }));
+          setSelectedObjectId(id);
+          setTool('none');
+          setPasteMessage('Image pasted. Drag it to reposition or use the rotate controls.');
+        } catch {
+          setPasteMessage('Unable to load the pasted image.');
+        }
+      };
+      reader.readAsDataURL(file);
+    },
+    [canvasSize.height, canvasSize.width, isGeometryReady, updateCurrentState]
+  );
+
+  useEffect(() => {
+    const handlePaste = (rawEvent: Event) => {
+      const event = rawEvent as ClipboardEvent;
+      const target = event.target;
+      if (
+        (target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]')) ||
+        showOriginal
+      ) {
+        return;
+      }
+
+      const imageItem = Array.from(event.clipboardData?.items || []).find((item) => item.type.startsWith('image/'));
+      const imageFile = imageItem?.getAsFile();
+      if (!imageFile) {
+        return;
+      }
+
+      event.preventDefault();
+      addPastedImage(imageFile);
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [addPastedImage, showOriginal]);
+
+  const handleObjectPointerDown = (event: PointerEvent<HTMLDivElement>, annotation: SelectableAnnotation) => {
+    if (showOriginal || tool !== 'none' || !isGeometryReady) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedObjectId(annotation.id);
+    objectDragRef.current = {
+      id: annotation.id,
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      objectX: annotation.x,
+      objectY: annotation.y,
+    };
+  };
+
+  useEffect(() => {
+    const handlePointerMove = (rawEvent: Event) => {
+      const event = rawEvent as MouseEvent;
+      const drag = objectDragRef.current;
+      const canvas = canvasRef.current;
+      if (!drag || !canvas) {
+        return;
+      }
+
+      const bounds = canvas.getBoundingClientRect();
+      const x = drag.objectX + ((event.clientX - drag.pointerX) / bounds.width) * canvas.width;
+      const y = drag.objectY + ((event.clientY - drag.pointerY) / bounds.height) * canvas.height;
+
+      updateCurrentState((state) => ({
+        ...state,
+        annotations: state.annotations.map((annotation) => {
+          if (!('id' in annotation) || annotation.id !== drag.id) {
+            return annotation;
+          }
+          return { ...annotation, ...clampAnnotationPosition(annotation, x, y, canvas.width, canvas.height) };
+        }),
+      }));
+    };
+    const handlePointerUp = () => {
+      objectDragRef.current = null;
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+    };
+  }, [updateCurrentState]);
+
+  const rotateSelectedObject = (degrees: number) => {
+    if (!selectedObjectId || !isGeometryReady) {
+      return;
+    }
+
+    updateCurrentState((state) => ({
+      ...state,
+      annotations: state.annotations.map((annotation) => {
+        if (!('id' in annotation) || annotation.id !== selectedObjectId) {
+          return annotation;
+        }
+        const rotated = { ...annotation, rotation: annotation.rotation + degrees };
+        return {
+          ...rotated,
+          ...clampAnnotationPosition(rotated, rotated.x, rotated.y, canvasSize.width, canvasSize.height),
+        };
+      }),
+    }));
+  };
+
+  const moveObject = (id: string, deltaX: number, deltaY: number) => {
+    if (!isGeometryReady) {
+      return;
+    }
+
+    updateCurrentState((state) => ({
+      ...state,
+      annotations: state.annotations.map((annotation) => {
+        if (!('id' in annotation) || annotation.id !== id) {
+          return annotation;
+        }
+        return {
+          ...annotation,
+          ...clampAnnotationPosition(
+            annotation,
+            annotation.x + deltaX,
+            annotation.y + deltaY,
+            canvasSize.width,
+            canvasSize.height
+          ),
+        };
+      }),
+    }));
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -358,13 +626,6 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     setTool('erase');
   };
 
-  const rotate = (degrees: number) => {
-    updateCurrentState((state) => ({ ...state, rotation: state.rotation + degrees }));
-    setSelectionStart(null);
-    setSelectionEnd(null);
-    isSelectingRef.current = false;
-  };
-
   const saveImages = async () => {
     setExportError(null);
     try {
@@ -391,22 +652,34 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
 
       <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center">
-          <Tooltip title="Rotate left">
-            <IconButton onClick={() => rotate(-90)} disabled={showOriginal}>
-              <RotateLeftIcon />
-            </IconButton>
+          <Tooltip title="Rotate selected object left">
+            <span>
+              <IconButton
+                aria-label="Rotate selected object left"
+                onClick={() => rotateSelectedObject(-15)}
+                disabled={showOriginal || !selectedObject || !isGeometryReady}
+              >
+                <RotateLeftIcon />
+              </IconButton>
+            </span>
           </Tooltip>
-          <Tooltip title="Rotate right">
-            <IconButton onClick={() => rotate(90)} disabled={showOriginal}>
-              <RotateRightIcon />
-            </IconButton>
+          <Tooltip title="Rotate selected object right">
+            <span>
+              <IconButton
+                aria-label="Rotate selected object right"
+                onClick={() => rotateSelectedObject(15)}
+                disabled={showOriginal || !selectedObject || !isGeometryReady}
+              >
+                <RotateRightIcon />
+              </IconButton>
+            </span>
           </Tooltip>
           <Tooltip title="Delete selected area">
             <IconButton
               aria-label="Delete selected area"
               color={tool === 'erase' ? 'primary' : 'default'}
               onClick={chooseEraseTool}
-              disabled={showOriginal}
+              disabled={showOriginal || !isGeometryReady}
             >
               <DeleteSweepIcon />
             </IconButton>
@@ -415,7 +688,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
             <IconButton
               color={tool === 'draw' ? 'primary' : 'default'}
               onClick={() => setTool(tool === 'draw' ? 'none' : 'draw')}
-              disabled={showOriginal}
+              disabled={showOriginal || !isGeometryReady}
             >
               <BrushIcon />
             </IconButton>
@@ -425,7 +698,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
                aria-label="Add text"
               color={tool === 'text' ? 'primary' : 'default'}
               onClick={() => setTool(tool === 'text' ? 'none' : 'text')}
-              disabled={showOriginal}
+              disabled={showOriginal || !isGeometryReady}
             >
               <TextFieldsIcon />
             </IconButton>
@@ -522,6 +795,16 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
           </Typography>
         ) : null}
 
+        {pasteMessage ? (
+          <Typography variant="body2" color={pasteMessage.startsWith('Unable') ? 'error' : 'success.main'} role="status">
+            {pasteMessage}
+          </Typography>
+        ) : (
+          <Typography variant="body2" color="text.secondary">
+            Paste an image from your clipboard, then drag the selected image or text to reposition it.
+          </Typography>
+        )}
+
         <Stack direction={{ xs: 'column', md: 'row' }} gap={2} alignItems="center">
           <Box sx={{ minWidth: 180, width: { xs: '100%', md: 220 } }}>
             <Typography gutterBottom>Brightness</Typography>
@@ -553,6 +836,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
 
         <Box sx={{ flex: 1, minHeight: 240, maxHeight: '58vh', overflow: 'auto', bgcolor: 'grey.100', p: 2 }}>
           <Box
+            onPointerDown={() => tool === 'none' && setSelectedObjectId(null)}
             sx={{
               width: `${zoom}%`,
               minWidth: `${zoom}%`,
@@ -576,7 +860,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
                 inset: 0,
                 cursor: tool === 'none' || showOriginal ? 'default' : 'crosshair',
                 touchAction: 'none',
-                pointerEvents: tool === 'none' || showOriginal ? 'none' : 'auto',
+                pointerEvents: tool === 'none' || showOriginal || !isGeometryReady ? 'none' : 'auto',
               }}
             >
               {cropSelection ? (
@@ -592,6 +876,56 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
                 />
               ) : null}
             </Box>
+            {selectableAnnotations.map((annotation) => {
+              const { width, height } = getAnnotationSize(annotation);
+              const isSelected = annotation.id === selectedObjectId;
+
+              return (
+                <Box
+                  key={annotation.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${annotation.type === 'image' ? 'Pasted image' : `Text: ${annotation.text}`}${
+                    isSelected ? ', selected' : ''
+                  }`}
+                  onFocus={() => setSelectedObjectId(annotation.id)}
+                  onKeyDown={(event) => {
+                    const movement = event.shiftKey ? 20 : 5;
+                    const offsets: Record<string, Point> = {
+                      ArrowLeft: { x: -movement, y: 0 },
+                      ArrowRight: { x: movement, y: 0 },
+                      ArrowUp: { x: 0, y: -movement },
+                      ArrowDown: { x: 0, y: movement },
+                    };
+                    const offset = offsets[event.key];
+
+                    if (offset) {
+                      event.preventDefault();
+                      moveObject(annotation.id, offset.x, offset.y);
+                    } else if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setSelectedObjectId(annotation.id);
+                    }
+                  }}
+                  onPointerDown={(event) => handleObjectPointerDown(event, annotation)}
+                  sx={{
+                    position: 'absolute',
+                    zIndex: 1,
+                    left: `${(annotation.x / canvasSize.width) * 100}%`,
+                    top: `${(annotation.y / canvasSize.height) * 100}%`,
+                    width: `${(width / canvasSize.width) * 100}%`,
+                    height: `${(height / canvasSize.height) * 100}%`,
+                    transform: `rotate(${annotation.rotation}deg)`,
+                    transformOrigin: 'center',
+                    border: isSelected ? '2px dashed #1976d2' : '2px solid transparent',
+                    bgcolor: isSelected ? 'rgba(25, 118, 210, 0.08)' : 'transparent',
+                    cursor: tool === 'none' && !showOriginal ? 'move' : 'default',
+                    pointerEvents: tool === 'none' && !showOriginal && isGeometryReady ? 'auto' : 'none',
+                    touchAction: 'none',
+                  }}
+                />
+              );
+            })}
           </Box>
         </Box>
 
