@@ -186,20 +186,21 @@ export default function TemplatePage() {
       }
 
       const eventDocument = (event.target as Node | null)?.ownerDocument;
+      const eventTarget = event.target as Node | null;
       const activeElementIndex = focusableElements.findIndex(
         (element) =>
           document.activeElement === element ||
+          element === eventTarget ||
+          (!!eventTarget && element.contains(eventTarget)) ||
           (element instanceof HTMLIFrameElement && eventDocument !== document && element.contentDocument === eventDocument)
       );
       const activeElement = activeElementIndex >= 0 ? focusableElements[activeElementIndex] : null;
-      const isRichTextFrame =
-        activeElement?.matches('[data-activity-rich-text="true"]') === true || eventDocument !== document;
       const isAtFirstElement = activeElementIndex === 0;
       const isAtLastElement = activeElementIndex === focusableElements.length - 1;
       const shouldMoveBackward = event.shiftKey && isAtFirstElement;
       const shouldMoveForward = !event.shiftKey && isAtLastElement;
 
-      if (isRichTextFrame && !shouldMoveBackward && !shouldMoveForward) {
+      if (activeElementIndex >= 0 && !shouldMoveBackward && !shouldMoveForward) {
         event.preventDefault();
         const targetIndex = activeElementIndex + (event.shiftKey ? -1 : 1);
         focusActivityElement(focusableElements[targetIndex]);
@@ -231,6 +232,7 @@ export default function TemplatePage() {
       }
 
       pendingPageFocusRef.current = focusTarget;
+      activeElement?.blur();
       setSelectedSlideIndex(targetPage);
       return true;
     },

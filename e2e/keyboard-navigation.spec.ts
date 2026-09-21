@@ -150,10 +150,14 @@ async function expectConfiguredKeyboardFlow(page: Page) {
   await page.keyboard.press('Tab');
   await expect(thirdField).toBeFocused();
 
+  await thirdField.pressSequentially('Page one answer');
+  await expect(thirdField).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByText('2 of 2')).toBeVisible();
   await expect(nextPageField).toBeFocused();
 
+  await nextPageField.pressSequentially('Page two answer');
+  await expect(nextPageField).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByText('1 of 2')).toBeVisible();
   await expect(firstField).toBeFocused();
@@ -161,6 +165,7 @@ async function expectConfiguredKeyboardFlow(page: Page) {
   await page.keyboard.press('Shift+Tab');
   await expect(page.getByText('2 of 2')).toBeVisible();
   await expect(nextPageField).toBeFocused();
+  await expect(nextPageField).toHaveValue('Page two answer');
 }
 
 test('student follows configured tab order and wraps across pages', async ({ page }) => {
