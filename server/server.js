@@ -152,6 +152,33 @@ app.get('/api/uploads', async (req, res) => {
   res.json({ success: true, data: uploads });
 });
 
+app.delete('/api/uploads/:id', async (req, res) => {
+  const { id } = req.params;
+
+  console.log(`DELETE /api/uploads/${id || ''}`);
+
+  if (req.headers['x-user-role'] !== 'teacher') {
+    res.status(403).json({ success: false, error: 'Only teachers can delete uploads' });
+    return;
+  }
+
+  if (!id || path.basename(id) !== id || id.includes('..')) {
+    res.status(400).json({ success: false, error: 'Invalid upload ID' });
+    return;
+  }
+
+  const uploadPath = path.join(UPLOADS_DIR, id);
+
+  if (!fs.existsSync(uploadPath)) {
+    res.status(404).json({ success: false, error: 'Upload not found' });
+    return;
+  }
+
+  fs.rmSync(uploadPath, { recursive: true, force: true });
+
+  res.json({ success: true });
+});
+
 app.post('/api/uploads/:id', async (req, res) => {
   const id = req?.params?.id;
   const nextId = req?.body?.nextId;

@@ -15,6 +15,14 @@ export default function HomePage() {
   const { data, error, isLoading } = useEndpoint<UploadsResponseData>('/api/uploads', { callOnInit: true });
   const navigate = useNavigate();
   const { role } = useRole();
+  const {
+    call: deleteUpload,
+    error: deleteError,
+    isLoading: isDeleting,
+  } = useEndpoint('/api/uploads', {
+    method: 'DELETE',
+    headers: { 'X-User-Role': role },
+  });
 
   const uploads = data?.data;
   const dirsList = uploads?.map(({ dir, files }) => {
@@ -46,9 +54,24 @@ export default function HomePage() {
       <Grid xs={12}>
         <h3>{role === 'teacher' ? 'Uploads' : 'Assignments'}</h3>
 
-        <ErrorOrLoading error={error} isLoading={isLoading} />
+        <ErrorOrLoading error={error || deleteError} isLoading={isLoading || isDeleting} />
 
-        {dirsList && <UploadsList list={dirsList} />}
+        {dirsList ? (
+          <UploadsList
+            list={dirsList}
+            canDelete={role === 'teacher'}
+            isDeleting={isDeleting}
+            onDelete={async (url) => {
+              const id = url.split('/').pop();
+
+              if (!id) {
+                throw new Error('Upload ID is missing');
+              }
+
+              await deleteUpload({ url: `/api/uploads/${encodeURIComponent(id)}` });
+            }}
+          />
+        ) : null}
       </Grid>
     </Grid>
   );
