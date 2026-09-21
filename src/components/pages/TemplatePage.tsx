@@ -856,7 +856,7 @@ export default function TemplatePage() {
                         pr={1}
                       >
                         <Typography fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
-                          Student {result.user_id}
+                          {result.student_name}
                         </Typography>
                         <Box textAlign="right" flexShrink={0}>
                           <Typography fontWeight={700}>

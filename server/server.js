@@ -34,6 +34,7 @@ import {
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from './middlewares/clerkProxyMiddleware.js';
+import { getStudentDisplayName } from './studentIdentity.js';
 import { calculateStudentResult } from './studentResults.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -369,7 +370,24 @@ app.get('/api/results/:id', requireAuth, requireStudent, async (req, res) => {
 app.get('/api/teacher/results/:id', requireAuth, requireTeacher, async (req, res) => {
   try {
     const results = await getStoredActivityResults(req.params.id);
-    res.json({ success: true, data: results });
+    const studentIds = [...new Set(results.map(({ user_id: userId }) => userId))];
+    const students = await Promise.all(
+      studentIds.map(async (userId) => {
+        try {
+          const user = await clerkClient.users.getUser(userId);
+          return [userId, getStudentDisplayName(user)];
+        } catch (error) {
+          console.error(`Unable to resolve student identity for ${userId}`, error);
+          return [userId, 'Unknown student'];
+        }
+      }),
+    );
+    const studentNames = new Map(students);
+    const namedResults = results.map((result) => ({
+      ...result,
+      student_name: studentNames.get(result.user_id) || 'Unknown student',
+    }));
+    res.json({ success: true, data: namedResults });
   } catch (error) {
     console.error('Unable to read activity results from PostgreSQL', error);
     res.status(502).json({ success: false, error: 'Unable to read activity results' });

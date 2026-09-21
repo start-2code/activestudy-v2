@@ -20,6 +20,7 @@ export interface StudentAnswer {
 
 export interface StudentActivityResult {
   user_id: string;
+  student_name: string;
   score: number;
   total_score: number;
   answers: StudentAnswer[];
