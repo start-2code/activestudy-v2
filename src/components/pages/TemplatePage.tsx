@@ -243,21 +243,39 @@ export default function TemplatePage() {
     }
 
     let secondFrame = 0;
+    let retryTimer = 0;
+    let isCancelled = false;
+
+    const focusFirstStudentElement = (attempt = 0) => {
+      if (isCancelled) {
+        return;
+      }
+
+      const firstElement = getFocusableElements()[0];
+      if (firstElement) {
+        firstElement.focus();
+        hasFocusedInitialFieldRef.current = true;
+        return;
+      }
+
+      if (attempt < 10) {
+        retryTimer = window.setTimeout(() => focusFirstStudentElement(attempt + 1), 50);
+      }
+    };
+
     const firstFrame = window.requestAnimationFrame(() => {
       secondFrame = window.requestAnimationFrame(() => {
-        const firstElement = getFocusableElements()[0];
-        if (firstElement) {
-          firstElement.focus();
-          hasFocusedInitialFieldRef.current = true;
-        }
+        focusFirstStudentElement();
       });
     });
 
     return () => {
+      isCancelled = true;
       window.cancelAnimationFrame(firstFrame);
       window.cancelAnimationFrame(secondFrame);
+      window.clearTimeout(retryTimer);
     };
-  }, [components, getFocusableElements, role, selectedSlideIndex]);
+  }, [components, getFocusableElements, isStudentPreview, role, selectedSlideIndex]);
 
   
   const fetchComponents = useEndpoint<ResponseData>(`/api/components/${id}`, {
@@ -330,7 +348,7 @@ export default function TemplatePage() {
       setCurrentPage(0);
       setSelectedSlideIndex(0);
     }
-  }, [role]);
+  }, [isStudentPreview, role]);
 
   useEffect(() => {
     if (minisRatio || !minisRef.current || !canvasRef.current) {
