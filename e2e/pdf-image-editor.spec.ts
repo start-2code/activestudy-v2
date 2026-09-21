@@ -54,6 +54,9 @@ test('teacher reviews and edits converted PDF pages before saving', async ({ pag
   await page.mouse.down();
   await page.mouse.move(cropBounds.x + cropBounds.width * 0.8, cropBounds.y + cropBounds.height * 0.8);
   await page.mouse.up();
+  const anchoredSelection = await page.getByTestId('erase-selection').boundingBox();
+  await page.mouse.move(cropBounds.x + cropBounds.width * 0.4, cropBounds.y + cropBounds.height * 0.4);
+  expect(await page.getByTestId('erase-selection').boundingBox()).toEqual(anchoredSelection);
   await page.getByRole('button', { name: 'Delete selected area' }).last().click();
 
   await expect(page.getByRole('status')).toContainText('Selected area deleted');

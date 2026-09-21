@@ -562,6 +562,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
             >
               {cropSelection ? (
                 <Box
+                  data-testid="erase-selection"
                   sx={{
                     position: 'absolute',
                     border: '2px dashed white',
