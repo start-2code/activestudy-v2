@@ -131,7 +131,7 @@ export default function TemplatePage() {
 
       if (role === 'student') {
         uncheckAll();
-      }
+      }                 
     },
   });
 
