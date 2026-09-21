@@ -127,6 +127,7 @@ const removePdfReviewSession = (sessionId) => {
     return;
   }
 
+  clearTimeout(session.timeoutId);
   pdfReviewSessions.delete(sessionId);
   fs.rmSync(session.directory, { recursive: true, force: true });
 };
@@ -214,9 +215,8 @@ app.post('/api/convert-pdf', requireAuth, requireTeacher, async (req, res) => {
     return;
   }
 
-  const timestamp = Date.now();
-  const randomDir = `${timestamp}_${getRandomSalt()}`;
   const currentUploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'activestudy-'));
+  let keepForReview = false;
 
   console.log(`Create uploads dir with random sub-dir`);
   console.log(`currentUploadsDir: `, currentUploadsDir);
@@ -244,26 +244,103 @@ app.post('/api/convert-pdf', requireAuth, requireTeacher, async (req, res) => {
     const result = await convertPdfToImages(fileUploadPath, imagesUploadsDir);
     console.log(`Conversion complete with ${result.length} pages`);
 
-    await createActivity({
-      id: randomDir,
+    const sessionId = createPdfReviewSession({
+      userId: req.userId,
+      directory: currentUploadsDir,
       pdfName: safeFileName,
-      pdfData: fs.readFileSync(fileUploadPath),
-      imageFiles: result.map((name) => ({
-        name,
-        data: fs.readFileSync(path.join(imagesUploadsDir, name)),
-      })),
+      imageNames: result,
     });
+    keepForReview = true;
 
-    console.log(`Success, return new path`, `/${path.join('uploads', randomDir)}`);
+    console.log(`Success, return PDF review session`);
     res.json({
       success: true,
-      data: `/${path.join('uploads', randomDir)}`,
+      data: {
+        sessionId,
+        pdfName: safeFileName,
+        images: result.map((name) => ({
+          name,
+          url: `/api/pdf-reviews/${encodeURIComponent(sessionId)}/images/${encodeURIComponent(name)}`,
+        })),
+      },
     });
   } catch (error) {
     console.error(`Conversion failed:`, error);
     res.status(400).json({ success: false, error: error.message });
   } finally {
-    fs.rmSync(currentUploadsDir, { recursive: true, force: true });
+    if (!keepForReview) {
+      fs.rmSync(currentUploadsDir, { recursive: true, force: true });
+    }
+  }
+});
+
+app.get('/api/pdf-reviews/:sessionId/images/:fileName', requireAuth, requireTeacher, (req, res) => {
+  const session = pdfReviewSessions.get(req.params.sessionId);
+  const fileName = path.basename(req.params.fileName);
+
+  if (!session || session.userId !== req.userId || !session.imageNames.includes(fileName)) {
+    res.status(404).json({ success: false, error: 'PDF review image not found' });
+    return;
+  }
+
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.sendFile(path.join(session.directory, 'images', fileName));
+});
+
+app.delete('/api/pdf-reviews/:sessionId', requireAuth, requireTeacher, (req, res) => {
+  const session = pdfReviewSessions.get(req.params.sessionId);
+  if (!session || session.userId !== req.userId) {
+    res.status(404).json({ success: false, error: 'PDF review session not found or expired' });
+    return;
+  }
+
+  removePdfReviewSession(req.params.sessionId);
+  res.json({ success: true });
+});
+
+app.post('/api/complete-pdf-review', requireAuth, requireTeacher, async (req, res) => {
+  const sessionId = req.body?.sessionId;
+  const session = pdfReviewSessions.get(sessionId);
+
+  if (!session || session.userId !== req.userId) {
+    res.status(404).json({ success: false, error: 'PDF review session not found or expired' });
+    return;
+  }
+
+  const uploadedImages = Array.isArray(req.files?.images)
+    ? req.files.images
+    : req.files?.images
+      ? [req.files.images]
+      : [];
+  const uploadedByName = new Map(uploadedImages.map((image) => [path.basename(image.name), image]));
+
+  if (
+    uploadedImages.length !== session.imageNames.length ||
+    session.imageNames.some((name) => !uploadedByName.has(name))
+  ) {
+    res.status(400).json({ success: false, error: 'Every PDF page must be included before saving' });
+    return;
+  }
+
+  const activityId = `${Date.now()}_${getRandomSalt()}`;
+
+  try {
+    await createActivity({
+      id: activityId,
+      pdfName: session.pdfName,
+      pdfData: fs.readFileSync(path.join(session.directory, session.pdfName)),
+      imageFiles: session.imageNames.map((name) => ({
+        name,
+        data: uploadedByName.get(name).data,
+      })),
+    });
+
+    removePdfReviewSession(sessionId);
+    res.json({ success: true, data: `/${path.join('uploads', activityId)}` });
+  } catch (error) {
+    console.error('Unable to save reviewed PDF activity:', error);
+    res.status(400).json({ success: false, error: error.message });
   }
 });
 

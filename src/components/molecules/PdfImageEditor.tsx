@@ -1,0 +1,540 @@
+import BrushIcon from '@mui/icons-material/Brush';
+import CropIcon from '@mui/icons-material/Crop';
+import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore';
+import NavigateNextIcon from '@mui/icons-material/NavigateNext';
+import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import RotateLeftIcon from '@mui/icons-material/RotateLeft';
+import RotateRightIcon from '@mui/icons-material/RotateRight';
+import TextFieldsIcon from '@mui/icons-material/TextFields';
+import UndoIcon from '@mui/icons-material/Undo';
+import {
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  FormControlLabel,
+  IconButton,
+  Slider,
+  Stack,
+  Switch,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import React, { PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+
+export interface PdfReviewImage {
+  name: string;
+  url: string;
+}
+
+interface Props {
+  images: PdfReviewImage[];
+  pdfName: string;
+  isSaving: boolean;
+  onCancel: () => void;
+  onSave: (images: { name: string; blob: Blob }[]) => Promise<void>;
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface CropArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+type Annotation =
+  | { type: 'stroke'; points: Point[]; color: string; width: number }
+  | { type: 'text'; x: number; y: number; text: string; color: string; size: number };
+
+interface PageState {
+  rotation: number;
+  brightness: number;
+  contrast: number;
+  crop: CropArea | null;
+  annotations: Annotation[];
+}
+
+type Tool = 'none' | 'crop' | 'draw' | 'text';
+
+const initialPageState = (): PageState => ({
+  rotation: 0,
+  brightness: 100,
+  contrast: 100,
+  crop: null,
+  annotations: [],
+});
+
+const loadImage = (url: string) =>
+  new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Unable to load this PDF page'));
+    image.src = url;
+  });
+
+const renderPage = async (imageUrl: string, state: PageState) => {
+  const image = await loadImage(imageUrl);
+  const normalizedRotation = ((state.rotation % 360) + 360) % 360;
+  const swapsDimensions = normalizedRotation === 90 || normalizedRotation === 270;
+  const pageWidth = swapsDimensions ? image.naturalHeight : image.naturalWidth;
+  const pageHeight = swapsDimensions ? image.naturalWidth : image.naturalHeight;
+  const fullCanvas = document.createElement('canvas');
+  fullCanvas.width = pageWidth;
+  fullCanvas.height = pageHeight;
+  const context = fullCanvas.getContext('2d');
+
+  if (!context) {
+    throw new Error('Image editing is not supported in this browser');
+  }
+
+  context.save();
+  context.filter = `brightness(${state.brightness}%) contrast(${state.contrast}%)`;
+  context.translate(pageWidth / 2, pageHeight / 2);
+  context.rotate((normalizedRotation * Math.PI) / 180);
+  context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+  context.restore();
+  context.filter = 'none';
+
+  state.annotations.forEach((annotation) => {
+    context.save();
+    context.fillStyle = annotation.color;
+    context.strokeStyle = annotation.color;
+
+    if (annotation.type === 'stroke' && annotation.points.length) {
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      context.lineWidth = annotation.width;
+      context.beginPath();
+      context.moveTo(annotation.points[0].x, annotation.points[0].y);
+      annotation.points.slice(1).forEach((point) => context.lineTo(point.x, point.y));
+      context.stroke();
+    } else if (annotation.type === 'text') {
+      context.font = `600 ${annotation.size}px sans-serif`;
+      context.textBaseline = 'top';
+      context.fillText(annotation.text, annotation.x, annotation.y);
+    }
+
+    context.restore();
+  });
+
+  const crop = state.crop;
+  if (!crop) {
+    return fullCanvas;
+  }
+
+  const x = Math.max(0, Math.min(pageWidth - 1, Math.round(crop.x)));
+  const y = Math.max(0, Math.min(pageHeight - 1, Math.round(crop.y)));
+  const width = Math.max(1, Math.min(pageWidth - x, Math.round(crop.width)));
+  const height = Math.max(1, Math.min(pageHeight - y, Math.round(crop.height)));
+  const croppedCanvas = document.createElement('canvas');
+  croppedCanvas.width = width;
+  croppedCanvas.height = height;
+  croppedCanvas.getContext('2d')?.drawImage(fullCanvas, x, y, width, height, 0, 0, width, height);
+  return croppedCanvas;
+};
+
+const canvasToBlob = (canvas: HTMLCanvasElement) =>
+  new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Unable to export edited image'))), 'image/png');
+  });
+
+export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, onSave }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const isDrawingRef = useRef(false);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [pageStates, setPageStates] = useState<PageState[]>(() => images.map(initialPageState));
+  const [tool, setTool] = useState<Tool>('none');
+  const [selectionStart, setSelectionStart] = useState<Point | null>(null);
+  const [selectionEnd, setSelectionEnd] = useState<Point | null>(null);
+  const [inkColor, setInkColor] = useState('#d32f2f');
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const currentState = pageStates[currentIndex];
+  const currentImage = images[currentIndex];
+
+  const updateCurrentState = (update: (state: PageState) => PageState) => {
+    setPageStates((states) => states.map((state, index) => (index === currentIndex ? update(state) : state)));
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+
+    renderPage(currentImage.url, showOriginal ? initialPageState() : currentState)
+      .then((renderedCanvas) => {
+        if (cancelled || !canvasRef.current) {
+          return;
+        }
+
+        canvasRef.current.width = renderedCanvas.width;
+        canvasRef.current.height = renderedCanvas.height;
+        canvasRef.current.getContext('2d')?.drawImage(renderedCanvas, 0, 0);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setExportError(error.message);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentImage.url, currentState, showOriginal]);
+
+  useEffect(() => {
+    setTool('none');
+    setSelectionStart(null);
+    setSelectionEnd(null);
+    setShowOriginal(false);
+  }, [currentIndex]);
+
+  const getCanvasPoint = (event: PointerEvent<HTMLDivElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return null;
+    }
+
+    const bounds = canvas.getBoundingClientRect();
+    const cropOffset = currentState.crop || { x: 0, y: 0 };
+    return {
+      x: ((event.clientX - bounds.left) / bounds.width) * canvas.width + cropOffset.x,
+      y: ((event.clientY - bounds.top) / bounds.height) * canvas.height + cropOffset.y,
+    };
+  };
+
+  const getDisplayPoint = (event: PointerEvent<HTMLDivElement>) => {
+    const bounds = canvasRef.current?.getBoundingClientRect();
+    return bounds ? { x: event.clientX - bounds.left, y: event.clientY - bounds.top } : null;
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (showOriginal || tool === 'none') {
+      return;
+    }
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    if (tool === 'crop') {
+      const point = getDisplayPoint(event);
+      setSelectionStart(point);
+      setSelectionEnd(point);
+      return;
+    }
+
+    const point = getCanvasPoint(event);
+    if (!point) {
+      return;
+    }
+
+    if (tool === 'draw') {
+      isDrawingRef.current = true;
+      updateCurrentState((state) => ({
+        ...state,
+        annotations: [...state.annotations, { type: 'stroke', points: [point], color: inkColor, width: 8 }],
+      }));
+      return;
+    }
+
+    const text = window.prompt('Text to add to this page');
+    if (text?.trim()) {
+      updateCurrentState((state) => ({
+        ...state,
+        annotations: [
+          ...state.annotations,
+          { type: 'text', x: point.x, y: point.y, text: text.trim(), color: inkColor, size: 36 },
+        ],
+      }));
+    }
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (tool === 'crop' && selectionStart) {
+      setSelectionEnd(getDisplayPoint(event));
+      return;
+    }
+
+    if (tool !== 'draw' || !isDrawingRef.current) {
+      return;
+    }
+
+    const point = getCanvasPoint(event);
+    if (!point) {
+      return;
+    }
+
+    updateCurrentState((state) => {
+      const annotations = [...state.annotations];
+      const lastAnnotation = annotations[annotations.length - 1];
+      if (lastAnnotation?.type === 'stroke') {
+        annotations[annotations.length - 1] = {
+          ...lastAnnotation,
+          points: [...lastAnnotation.points, point],
+        };
+      }
+      return { ...state, annotations };
+    });
+  };
+
+  const handlePointerUp = () => {
+    isDrawingRef.current = false;
+  };
+
+  const cropSelection = useMemo(() => {
+    if (!selectionStart || !selectionEnd) {
+      return null;
+    }
+
+    return {
+      left: Math.min(selectionStart.x, selectionEnd.x),
+      top: Math.min(selectionStart.y, selectionEnd.y),
+      width: Math.abs(selectionEnd.x - selectionStart.x),
+      height: Math.abs(selectionEnd.y - selectionStart.y),
+    };
+  }, [selectionEnd, selectionStart]);
+
+  const applyCrop = () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !cropSelection || cropSelection.width < 10 || cropSelection.height < 10) {
+      return;
+    }
+
+    const bounds = canvas.getBoundingClientRect();
+    updateCurrentState((state) => ({
+      ...state,
+      crop: {
+        x: (cropSelection.left / bounds.width) * canvas.width,
+        y: (cropSelection.top / bounds.height) * canvas.height,
+        width: (cropSelection.width / bounds.width) * canvas.width,
+        height: (cropSelection.height / bounds.height) * canvas.height,
+      },
+    }));
+    setSelectionStart(null);
+    setSelectionEnd(null);
+    setTool('none');
+  };
+
+  const chooseCropTool = () => {
+    updateCurrentState((state) => ({ ...state, crop: null }));
+    setSelectionStart(null);
+    setSelectionEnd(null);
+    setTool('crop');
+  };
+
+  const rotate = (degrees: number) => {
+    updateCurrentState((state) => ({ ...state, rotation: state.rotation + degrees, crop: null }));
+    setSelectionStart(null);
+    setSelectionEnd(null);
+  };
+
+  const saveImages = async () => {
+    setExportError(null);
+    try {
+      const editedImages = await Promise.all(
+        images.map(async (image, index) => ({
+          name: image.name,
+          blob: await canvasToBlob(await renderPage(image.url, pageStates[index])),
+        }))
+      );
+      await onSave(editedImages);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Unable to save the edited pages');
+    }
+  };
+
+  return (
+    <Dialog open fullScreen aria-labelledby="pdf-image-editor-title">
+      <DialogTitle id="pdf-image-editor-title">
+        Review and edit PDF pages
+        <Typography variant="body2" color="text.secondary">
+          {pdfName} · Page {currentIndex + 1} of {images.length}
+        </Typography>
+      </DialogTitle>
+
+      <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center">
+          <Tooltip title="Rotate left">
+            <IconButton onClick={() => rotate(-90)} disabled={showOriginal}>
+              <RotateLeftIcon />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Rotate right">
+            <IconButton onClick={() => rotate(90)} disabled={showOriginal}>
+              <RotateRightIcon />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Crop">
+            <IconButton color={tool === 'crop' ? 'primary' : 'default'} onClick={chooseCropTool} disabled={showOriginal}>
+              <CropIcon />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Draw">
+            <IconButton
+              color={tool === 'draw' ? 'primary' : 'default'}
+              onClick={() => setTool(tool === 'draw' ? 'none' : 'draw')}
+              disabled={showOriginal}
+            >
+              <BrushIcon />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Add text">
+            <IconButton
+              color={tool === 'text' ? 'primary' : 'default'}
+              onClick={() => setTool(tool === 'text' ? 'none' : 'text')}
+              disabled={showOriginal}
+            >
+              <TextFieldsIcon />
+            </IconButton>
+          </Tooltip>
+          <input
+            type="color"
+            aria-label="Annotation color"
+            value={inkColor}
+            onChange={(event) => setInkColor(event.target.value)}
+            disabled={showOriginal}
+            style={{ width: 34, height: 34, padding: 2 }}
+          />
+          <Tooltip title="Undo last annotation">
+            <span>
+              <IconButton
+                onClick={() =>
+                  updateCurrentState((state) => ({ ...state, annotations: state.annotations.slice(0, -1) }))
+                }
+                disabled={showOriginal || !currentState.annotations.length}
+              >
+                <UndoIcon />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Tooltip title="Reset this page">
+            <IconButton onClick={() => updateCurrentState(() => initialPageState())} disabled={showOriginal}>
+              <RestartAltIcon />
+            </IconButton>
+          </Tooltip>
+          <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+          <FormControlLabel
+            control={<Switch checked={showOriginal} onChange={(event) => setShowOriginal(event.target.checked)} />}
+            label="Compare original"
+          />
+        </Stack>
+
+        {tool === 'crop' ? (
+          <Stack direction="row" gap={1} alignItems="center">
+            <Typography variant="body2">Drag over the page to select the crop area.</Typography>
+            <Button variant="contained" size="small" disabled={!cropSelection} onClick={applyCrop}>
+              Apply crop
+            </Button>
+            <Button size="small" onClick={() => setTool('none')}>
+              Cancel
+            </Button>
+          </Stack>
+        ) : null}
+
+        <Stack direction={{ xs: 'column', md: 'row' }} gap={2} alignItems="center">
+          <Box sx={{ minWidth: 180, width: { xs: '100%', md: 220 } }}>
+            <Typography gutterBottom>Brightness</Typography>
+            <Slider
+              min={50}
+              max={150}
+              value={currentState.brightness}
+              valueLabelDisplay="auto"
+              disabled={showOriginal}
+              onChange={(_, value) =>
+                updateCurrentState((state) => ({ ...state, brightness: value as number }))
+              }
+            />
+          </Box>
+          <Box sx={{ minWidth: 180, width: { xs: '100%', md: 220 } }}>
+            <Typography gutterBottom>Contrast</Typography>
+            <Slider
+              min={50}
+              max={150}
+              value={currentState.contrast}
+              valueLabelDisplay="auto"
+              disabled={showOriginal}
+              onChange={(_, value) =>
+                updateCurrentState((state) => ({ ...state, contrast: value as number }))
+              }
+            />
+          </Box>
+        </Stack>
+
+        <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', textAlign: 'center', bgcolor: 'grey.100', p: 2 }}>
+          <Box sx={{ display: 'inline-block', maxWidth: '100%', position: 'relative', lineHeight: 0 }}>
+            <canvas
+              ref={canvasRef}
+              aria-label={`Editable PDF page ${currentIndex + 1}`}
+              style={{ display: 'block', maxWidth: '100%', maxHeight: '58vh', width: 'auto', height: 'auto' }}
+            />
+            <Box
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                cursor: tool === 'none' || showOriginal ? 'default' : 'crosshair',
+                touchAction: 'none',
+                pointerEvents: tool === 'none' || showOriginal ? 'none' : 'auto',
+              }}
+            >
+              {cropSelection ? (
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    border: '2px dashed white',
+                    outline: '1px solid black',
+                    bgcolor: 'rgba(25, 118, 210, 0.12)',
+                    ...cropSelection,
+                  }}
+                />
+              ) : null}
+            </Box>
+          </Box>
+        </Box>
+
+        <Stack direction="row" justifyContent="center" alignItems="center" gap={1}>
+          <Button
+            startIcon={<NavigateBeforeIcon />}
+            disabled={currentIndex === 0}
+            onClick={() => setCurrentIndex((index) => index - 1)}
+          >
+            Previous
+          </Button>
+          <Typography>
+            {currentIndex + 1} / {images.length}
+          </Typography>
+          <Button
+            endIcon={<NavigateNextIcon />}
+            disabled={currentIndex === images.length - 1}
+            onClick={() => setCurrentIndex((index) => index + 1)}
+          >
+            Next
+          </Button>
+        </Stack>
+
+        {exportError ? (
+          <Typography color="error" role="alert">
+            {exportError}
+          </Typography>
+        ) : null}
+      </DialogContent>
+
+      <DialogActions>
+        <Button onClick={onCancel} disabled={isSaving}>
+          Cancel
+        </Button>
+        <Button variant="contained" onClick={saveImages} disabled={isSaving}>
+          {isSaving ? 'Saving activity…' : 'Save activity'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
