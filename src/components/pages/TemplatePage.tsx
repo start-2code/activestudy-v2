@@ -84,6 +84,7 @@ export default function TemplatePage() {
   const minisRef = useRef<any>();
   const canvasParentRef = useRef<any>();
   const canvasRef = useRef<any>();
+  const focusNextPageRef = useRef(false);
   const [minisRatio, setMinisRatio] = useState<number>(0);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isResultsDialogOpen, setIsResultsDialogOpen] = useState(false);
@@ -115,6 +116,45 @@ export default function TemplatePage() {
 
   const [currentPage, setCurrentPage] = useState(0);
   const totalPages = slides.length; // Assuming `slides` is an array of your pages
+
+  const getFocusableElements = useCallback(() => {
+    if (!canvasRef.current) {
+      return [];
+    }
+
+    return Array.from<HTMLElement>(
+      canvasRef.current.querySelectorAll(
+        'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    )
+      .filter((element) => element.tabIndex >= 0 && element.offsetParent !== null)
+      .sort((first, second) => {
+        const firstOrder = first.tabIndex > 0 ? first.tabIndex : Number.MAX_SAFE_INTEGER;
+        const secondOrder = second.tabIndex > 0 ? second.tabIndex : Number.MAX_SAFE_INTEGER;
+        return firstOrder - secondOrder;
+      });
+  }, []);
+
+  const handleStudentTab = useCallback(
+    (event: React.KeyboardEvent<HTMLElement>) => {
+      if (role !== 'student' || event.key !== 'Tab' || event.shiftKey || selectedSlideIndex >= totalPages - 1) {
+        return;
+      }
+
+      const focusableElements = getFocusableElements();
+      if (
+        focusableElements.length === 0 ||
+        document.activeElement !== focusableElements[focusableElements.length - 1]
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      focusNextPageRef.current = true;
+      setSelectedSlideIndex((currentIndex) => currentIndex + 1);
+    },
+    [getFocusableElements, role, selectedSlideIndex, setSelectedSlideIndex, totalPages]
+  );
 
   // Refs to store the components
   //const focusableElementsRefs = useRef<HTMLDivElement[][]>([]);
@@ -151,6 +191,21 @@ export default function TemplatePage() {
   useEffect(() => {
     console.log('Current page changed:', currentPage); // Log when the page changes
   }, [currentPage]);
+
+  useEffect(() => {
+    setCurrentPage(selectedSlideIndex);
+
+    if (!focusNextPageRef.current) {
+      return;
+    }
+
+    focusNextPageRef.current = false;
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        getFocusableElements()[0]?.focus();
+      });
+    });
+  }, [getFocusableElements, selectedSlideIndex]);
 
   
   const fetchComponents = useEndpoint<ResponseData>(`/api/components/${id}`, {
@@ -575,6 +630,7 @@ export default function TemplatePage() {
               <Box
                 ref={canvasRef}
                 display="inline-flex"
+                onKeyDownCapture={handleStudentTab}
                 sx={{
                   zoom: settings.zoom,
                   width: PAGE_WIDTH,
