@@ -16,6 +16,7 @@ import { requireStudent, requireTeacher } from './authorization.js';
 import { getComponents, saveComponents } from './componentStorage.js';
 import {
   deleteStoredActivityData,
+  getStoredActivityResults,
   getStoredStudentResult,
   renameStoredActivityData,
   upsertStoredStudentResult,
@@ -362,6 +363,16 @@ app.get('/api/results/:id', requireAuth, requireStudent, async (req, res) => {
   } catch (error) {
     console.error('Unable to read student result from PostgreSQL', error);
     res.status(502).json({ success: false, error: 'Unable to read activity result' });
+  }
+});
+
+app.get('/api/teacher/results/:id', requireAuth, requireTeacher, async (req, res) => {
+  try {
+    const results = await getStoredActivityResults(req.params.id);
+    res.json({ success: true, data: results });
+  } catch (error) {
+    console.error('Unable to read activity results from PostgreSQL', error);
+    res.status(502).json({ success: false, error: 'Unable to read activity results' });
   }
 });
 

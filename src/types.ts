@@ -12,6 +12,27 @@ export interface ResponseData {
   error?: string;
 }
 
+export interface StudentAnswer {
+  pageIndex: number;
+  componentIndex: number;
+  answer: string | string[];
+}
+
+export interface StudentActivityResult {
+  user_id: string;
+  score: number;
+  total_score: number;
+  answers: StudentAnswer[];
+  completed_at: string;
+  updated_at: string;
+}
+
+export interface ActivityResultsResponseData {
+  success: boolean;
+  data: StudentActivityResult[];
+  error?: string;
+}
+
 export interface UploadsResponseData {
   data: {
     dir: string;

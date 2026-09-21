@@ -43,6 +43,17 @@ export const getStoredStudentResult = async (activityId, userId) => {
   return result.rows[0] || null;
 };
 
+export const getStoredActivityResults = async (activityId) => {
+  const result = await pool.query(
+    `SELECT user_id, score, total_score, answers, completed_at, updated_at
+     FROM student_activity_results
+     WHERE activity_id = $1
+     ORDER BY completed_at DESC, user_id ASC`,
+    [activityId],
+  );
+  return result.rows;
+};
+
 export const upsertStoredStudentResult = async ({
   activityId,
   userId,

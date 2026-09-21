@@ -1,8 +1,22 @@
 import AddIcon from '@mui/icons-material/Add';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import RemoveIcon from '@mui/icons-material/Remove';
-import { Box, DialogActions, DialogContent, Divider, MenuItem, Stack, Typography } from '@mui/material';
+import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
+  Box,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  MenuItem,
+  Stack,
+  Typography,
+} from '@mui/material';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Grid from '@mui/material/Unstable_Grid2';
@@ -18,7 +32,13 @@ import useObjectState from '../../hooks/useObjectState';
 import usePageName from '../../hooks/usePageName';
 import useRole from '../../hooks/useRole';
 import useToolbarElemProps from '../../hooks/useToolbarElemProps';
-import { ResponseData, Settings, UploadsResponseData } from '../../types';
+import {
+  ActivityResultsResponseData,
+  ResponseData,
+  Settings,
+  StudentAnswer,
+  UploadsResponseData,
+} from '../../types';
 import { getComponentMapping, reassignControlValues } from '../../utils/reactFromJSON.utils';
 import ActionButton from '../atoms/ActionButton';
 import AppTextField from '../atoms/AppTextField';
@@ -42,6 +62,13 @@ function getSlides(id: string, data: UploadsResponseData | null): string[] {
   return uploads?.find(({ dir }) => dir.includes(id))?.files || [];
 }
 
+function formatAnswer(answer: StudentAnswer['answer']) {
+  if (Array.isArray(answer)) {
+    return answer.length ? answer.join(', ') : 'No answer';
+  }
+  return answer === '' ? 'No answer' : answer;
+}
+
 export default function TemplatePage() {
   const { id = '' } = useParams();
   const { role } = useRole();
@@ -59,6 +86,7 @@ export default function TemplatePage() {
   const canvasRef = useRef<any>();
   const [minisRatio, setMinisRatio] = useState<number>(0);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isResultsDialogOpen, setIsResultsDialogOpen] = useState(false);
   const [isWideScreen, setIsWideScreen] = useState(true);
   const [showStudentsScore, setShowStudentsScore] = useState(false);
   const [isLeftPaneVisible, setIsLeftPaneVisible] = useState(true);
@@ -137,6 +165,12 @@ export default function TemplatePage() {
 
   const saveComponents = useEndpoint<ResponseData>(`/api/components/${id}`, { method: 'POST' });
   const saveStudentResult = useEndpoint<ResponseData>(`/api/results/${id}`, { method: 'POST' });
+  const activityResults = useEndpoint<ActivityResultsResponseData>(`/api/teacher/results/${id}`);
+
+  const openResultsDialog = () => {
+    setIsResultsDialogOpen(true);
+    activityResults.call().catch(() => undefined);
+  };
 
   useEffect(() => {
     if (!canvasParentRef.current || !canvasRef.current) {
@@ -359,6 +393,7 @@ export default function TemplatePage() {
                   {totalScore}
                 </Typography>
               </Typography>
+              <ActionButton onClick={openResultsDialog}>Review results</ActionButton>
             </>
           ) : showStudentsScore ? (
             <>
@@ -417,7 +452,13 @@ export default function TemplatePage() {
 
       <Grid xs={12}>
         <ErrorOrLoading
-          error={error || fetchComponents.error || saveComponents.error || saveStudentResult.error}
+          error={
+            error ||
+            fetchComponents.error ||
+            saveComponents.error ||
+            saveStudentResult.error ||
+            activityResults.error
+          }
           isLoading={isLoading || fetchComponents.isLoading}
           sx={{ pb: 1 }}
         />
@@ -787,6 +828,77 @@ export default function TemplatePage() {
           </Grid>
         </DialogActions>
       </DraggableDialog>
+
+      {role === 'teacher' ? (
+        <Dialog
+          open={isResultsDialogOpen}
+          onClose={() => setIsResultsDialogOpen(false)}
+          fullWidth
+          maxWidth="md"
+        >
+          <DialogTitle>Student results</DialogTitle>
+          <DialogContent dividers>
+            {activityResults.isLoading ? (
+              <Typography>Loading results…</Typography>
+            ) : activityResults.data?.data?.length ? (
+              <Stack spacing={1}>
+                {activityResults.data.data.map((result) => (
+                  <Accordion key={result.user_id}>
+                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                      <Box
+                        display="flex"
+                        justifyContent="space-between"
+                        alignItems="center"
+                        gap={2}
+                        width="100%"
+                        pr={1}
+                      >
+                        <Typography fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
+                          Student {result.user_id}
+                        </Typography>
+                        <Box textAlign="right" flexShrink={0}>
+                          <Typography fontWeight={700}>
+                            {result.score} / {result.total_score}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {new Date(result.completed_at).toLocaleString()}
+                          </Typography>
+                        </Box>
+                      </Box>
+                    </AccordionSummary>
+                    <AccordionDetails>
+                      <Stack spacing={1}>
+                        {result.answers.length ? (
+                          result.answers.map((answer) => (
+                            <Box
+                              key={`${answer.pageIndex}-${answer.componentIndex}`}
+                              sx={{ borderBottom: '1px solid', borderColor: 'divider', pb: 1 }}
+                            >
+                              <Typography variant="caption" color="text.secondary">
+                                Page {answer.pageIndex + 1}, question {answer.componentIndex + 1}
+                              </Typography>
+                              <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                                {formatAnswer(answer.answer)}
+                              </Typography>
+                            </Box>
+                          ))
+                        ) : (
+                          <Typography color="text.secondary">No submitted answers.</Typography>
+                        )}
+                      </Stack>
+                    </AccordionDetails>
+                  </Accordion>
+                ))}
+              </Stack>
+            ) : (
+              <Typography color="text.secondary">No students have completed this activity yet.</Typography>
+            )}
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setIsResultsDialogOpen(false)}>Close</Button>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </Grid>
   );
 }
