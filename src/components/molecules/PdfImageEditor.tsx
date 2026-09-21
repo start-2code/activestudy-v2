@@ -1,5 +1,5 @@
 import BrushIcon from '@mui/icons-material/Brush';
-import CropIcon from '@mui/icons-material/Crop';
+import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
 import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore';
 import NavigateNextIcon from '@mui/icons-material/NavigateNext';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
@@ -60,17 +60,17 @@ interface PageState {
   rotation: number;
   brightness: number;
   contrast: number;
-  crop: CropArea | null;
+  erasures: CropArea[];
   annotations: Annotation[];
 }
 
-type Tool = 'none' | 'crop' | 'draw' | 'text';
+type Tool = 'none' | 'erase' | 'draw' | 'text';
 
 const initialPageState = (): PageState => ({
   rotation: 0,
   brightness: 100,
   contrast: 100,
-  crop: null,
+  erasures: [],
   annotations: [],
 });
 
@@ -127,20 +127,12 @@ const renderPage = async (imageUrl: string, state: PageState) => {
     context.restore();
   });
 
-  const crop = state.crop;
-  if (!crop) {
-    return fullCanvas;
-  }
+  state.erasures.forEach((area) => {
+    context.fillStyle = '#fff';
+    context.fillRect(area.x, area.y, area.width, area.height);
+  });
 
-  const x = Math.max(0, Math.min(pageWidth - 1, Math.round(crop.x)));
-  const y = Math.max(0, Math.min(pageHeight - 1, Math.round(crop.y)));
-  const width = Math.max(1, Math.min(pageWidth - x, Math.round(crop.width)));
-  const height = Math.max(1, Math.min(pageHeight - y, Math.round(crop.height)));
-  const croppedCanvas = document.createElement('canvas');
-  croppedCanvas.width = width;
-  croppedCanvas.height = height;
-  croppedCanvas.getContext('2d')?.drawImage(fullCanvas, x, y, width, height, 0, 0, width, height);
-  return croppedCanvas;
+  return fullCanvas;
 };
 
 const canvasToBlob = (canvas: HTMLCanvasElement) =>
@@ -205,10 +197,9 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     }
 
     const bounds = canvas.getBoundingClientRect();
-    const cropOffset = currentState.crop || { x: 0, y: 0 };
     return {
-      x: ((event.clientX - bounds.left) / bounds.width) * canvas.width + cropOffset.x,
-      y: ((event.clientY - bounds.top) / bounds.height) * canvas.height + cropOffset.y,
+      x: ((event.clientX - bounds.left) / bounds.width) * canvas.width,
+      y: ((event.clientY - bounds.top) / bounds.height) * canvas.height,
     };
   };
 
@@ -229,7 +220,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
 
     event.currentTarget.setPointerCapture(event.pointerId);
 
-    if (tool === 'crop') {
+    if (tool === 'erase') {
       const point = getDisplayPoint(event);
       setSelectionStart(point);
       setSelectionEnd(point);
@@ -263,7 +254,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (tool === 'crop' && selectionStart) {
+    if (tool === 'erase' && selectionStart) {
       setSelectionEnd(getDisplayPoint(event));
       return;
     }
@@ -307,7 +298,7 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     };
   }, [selectionEnd, selectionStart]);
 
-  const applyCrop = () => {
+  const applyErase = () => {
     const canvas = canvasRef.current;
     if (!canvas || !cropSelection || cropSelection.width < 10 || cropSelection.height < 10) {
       return;
@@ -316,27 +307,29 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
     const bounds = canvas.getBoundingClientRect();
     updateCurrentState((state) => ({
       ...state,
-      crop: {
+      erasures: [
+        ...state.erasures,
+        {
         x: (cropSelection.left / bounds.width) * canvas.width,
         y: (cropSelection.top / bounds.height) * canvas.height,
         width: (cropSelection.width / bounds.width) * canvas.width,
         height: (cropSelection.height / bounds.height) * canvas.height,
-      },
+        },
+      ],
     }));
     setSelectionStart(null);
     setSelectionEnd(null);
     setTool('none');
   };
 
-  const chooseCropTool = () => {
-    updateCurrentState((state) => ({ ...state, crop: null }));
+  const chooseEraseTool = () => {
     setSelectionStart(null);
     setSelectionEnd(null);
     setTool('crop');
   };
 
   const rotate = (degrees: number) => {
-    updateCurrentState((state) => ({ ...state, rotation: state.rotation + degrees, crop: null }));
+    updateCurrentState((state) => ({ ...state, rotation: state.rotation + degrees }));
     setSelectionStart(null);
     setSelectionEnd(null);
   };
@@ -377,9 +370,14 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
               <RotateRightIcon />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Crop">
-            <IconButton color={tool === 'crop' ? 'primary' : 'default'} onClick={chooseCropTool} disabled={showOriginal}>
-              <CropIcon />
+          <Tooltip title="Delete selected area">
+            <IconButton
+              aria-label="Delete selected area"
+              color={tool === 'erase' ? 'primary' : 'default'}
+              onClick={chooseEraseTool}
+              disabled={showOriginal}
+            >
+              <DeleteSweepIcon />
             </IconButton>
           </Tooltip>
           <Tooltip title="Draw">
@@ -469,24 +467,26 @@ export default function PdfImageEditor({ images, pdfName, isSaving, onCancel, on
           />
         </Stack>
 
-        {tool === 'crop' ? (
+        {tool === 'erase' ? (
           <Stack direction="row" gap={1} alignItems="center">
-            <Typography variant="body2">Drag over the page to select the crop area.</Typography>
+            <Typography variant="body2">Drag over the page to select the area to delete.</Typography>
             <Button
               variant="contained"
               size="small"
               disabled={!cropSelection || cropSelection.width < 10 || cropSelection.height < 10}
-              onClick={applyCrop}
+              onClick={applyErase}
             >
-              Apply crop
+              Delete selected area
             </Button>
             <Button size="small" onClick={() => setTool('none')}>
               Cancel
             </Button>
           </Stack>
-        ) : currentState.crop ? (
+        ) : currentState.erasures.length ? (
           <Typography variant="body2" color="success.main" role="status">
-            Crop applied. Select Crop again to replace it.
+            {currentState.erasures.length === 1
+              ? 'Selected area deleted.'
+              : `${currentState.erasures.length} areas deleted.`}
           </Typography>
         ) : null}
 
