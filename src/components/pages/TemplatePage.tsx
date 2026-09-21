@@ -169,7 +169,11 @@ export default function TemplatePage() {
 
   useEffect(() => {
     if (role === 'teacher' && components && fetchComponents.loadedAt && Date.now() - fetchComponents.loadedAt > 1000) {
-      saveComponents.call({ data: components }).then();
+      const timeoutId = window.setTimeout(() => {
+        saveComponents.call({ data: components }).catch(() => undefined);
+      }, 400);
+
+      return () => window.clearTimeout(timeoutId);
     }
   }, [components]);
 

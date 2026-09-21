@@ -6,19 +6,47 @@ const DRIVE_CONNECTOR = 'google-drive';
 const DRIVE_FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder';
 const ROOT_FOLDER_NAME = 'ActiveStudy';
 const COMPONENTS_FILE_NAME = 'components.json';
+const MAX_RATE_LIMIT_RETRIES = 3;
 
 const escapeDriveQueryValue = (value) => value.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
 
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+const getRetryDelay = (response, attempt) => {
+  const retryAfter = response.headers.get('retry-after');
+  const retryAfterSeconds = Number(retryAfter);
+
+  if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
+    return Math.min(retryAfterSeconds * 1000, 5000);
+  }
+
+  const retryAfterDate = retryAfter ? Date.parse(retryAfter) : NaN;
+  if (Number.isFinite(retryAfterDate)) {
+    return Math.min(Math.max(retryAfterDate - Date.now(), 0), 5000);
+  }
+
+  return Math.min(250 * 2 ** attempt, 2000);
+};
+
 const driveRequest = async (requestPath, options = {}) => {
   const connectors = new ReplitConnectors();
-  const response = await connectors.proxy(DRIVE_CONNECTOR, requestPath, options);
 
-  if (!response.ok) {
+  for (let attempt = 0; attempt <= MAX_RATE_LIMIT_RETRIES; attempt += 1) {
+    const response = await connectors.proxy(DRIVE_CONNECTOR, requestPath, options);
+
+    if (response.ok) {
+      return response;
+    }
+
+    if (response.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
+      await response.text();
+      await wait(getRetryDelay(response, attempt));
+      continue;
+    }
+
     const details = await response.text();
     throw new Error(`Google Drive request failed (${response.status}): ${details || response.statusText}`);
   }
-
-  return response;
 };
 
 const driveJson = async (requestPath, options = {}) => {
