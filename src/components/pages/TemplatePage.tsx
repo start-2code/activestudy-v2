@@ -85,6 +85,7 @@ export default function TemplatePage() {
   const canvasParentRef = useRef<any>();
   const canvasRef = useRef<any>();
   const pendingPageFocusRef = useRef<'first' | 'last' | null>(null);
+  const hasFocusedInitialFieldRef = useRef(false);
   const [minisRatio, setMinisRatio] = useState<number>(0);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isResultsDialogOpen, setIsResultsDialogOpen] = useState(false);
@@ -236,6 +237,28 @@ export default function TemplatePage() {
     });
   }, [getFocusableElements, selectedSlideIndex]);
 
+  useEffect(() => {
+    if (role !== 'student' || hasFocusedInitialFieldRef.current || !components[selectedSlideIndex]?.length) {
+      return;
+    }
+
+    let secondFrame = 0;
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        const firstElement = getFocusableElements()[0];
+        if (firstElement) {
+          firstElement.focus();
+          hasFocusedInitialFieldRef.current = true;
+        }
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+    };
+  }, [components, getFocusableElements, role, selectedSlideIndex]);
+
   
   const fetchComponents = useEndpoint<ResponseData>(`/api/components/${id}`, {
     callOnInit: true,
@@ -301,6 +324,12 @@ export default function TemplatePage() {
     setMinisRatio(0);
     setSelectedComponentIndex(-1);
     setShowStudentsScore(false);
+    hasFocusedInitialFieldRef.current = false;
+
+    if (role === 'student') {
+      setCurrentPage(0);
+      setSelectedSlideIndex(0);
+    }
   }, [role]);
 
   useEffect(() => {

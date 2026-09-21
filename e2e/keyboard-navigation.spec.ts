@@ -116,7 +116,6 @@ async function expectConfiguredKeyboardFlow(page: Page) {
   const thirdField = canvas.locator('textarea[name="third-field"]');
   const nextPageField = canvas.locator('textarea[name="next-page-first-field"]');
 
-  await firstField.focus();
   await expect(firstField).toBeFocused();
 
   await page.keyboard.press('Tab');
