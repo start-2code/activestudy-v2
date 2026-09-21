@@ -1202,6 +1202,7 @@ export default function TemplatePage() {
     </Grid>
   );
 }
+/*
 import AddIcon from '@mui/icons-material/Add';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -1905,14 +1906,6 @@ export default function TemplatePage() {
                   </>
                 ) : null}
 
-                {/*<Grid xs={6}>*/}
-                {/*  <AppTextField*/}
-                {/*    label="Rows"*/}
-                {/*    type="number"*/}
-                {/*    {...getToolbarElemProps([...subComponentPropsPath, 'rows'], { postProcessor: parseInt })}*/}
-                {/*  />*/}
-                {/*</Grid>*/}
-
                 {getComponents(controlsListPath) ? (
                   <>
                     <Grid xs={12}>
@@ -1986,3 +1979,4 @@ export default function TemplatePage() {
     </Grid>
   );
 }
+*/
