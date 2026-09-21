@@ -13,9 +13,18 @@ interface Props {
   children?: any;
 }
 
+function SignOutButton() {
+  const { signOut } = useClerk();
+
+  return (
+    <Button color="inherit" onClick={() => signOut({ redirectUrl: '/sign-in' })}>
+      Sign out
+    </Button>
+  );
+}
+
 export default function AppFrame({ children }: Props) {
   const { role, accountRole, isStudentPreview, setStudentPreview } = useRole();
-  const { signOut } = useClerk();
   const { pagePrefix, pageName } = usePageName();
 
   return (
@@ -53,9 +62,7 @@ export default function AppFrame({ children }: Props) {
                   label={isStudentPreview ? 'Student preview' : role === 'teacher' ? 'Teacher' : 'Student'}
                   sx={{ bgcolor: 'white' }}
                 />
-                <Button color="inherit" onClick={() => signOut({ redirectUrl: '/sign-in' })}>
-                  Sign out
-                </Button>
+                {process.env.REACT_APP_E2E_TEST === 'true' ? null : <SignOutButton />}
               </Grid>
             </Grid>
           </Container>

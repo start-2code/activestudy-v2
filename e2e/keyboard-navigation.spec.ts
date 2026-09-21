@@ -1,0 +1,149 @@
+import { expect, Page, test } from '@playwright/test';
+
+const activityId = 'keyboard-navigation-regression';
+const slides = [
+  `/dir/uploads/${activityId}/images/page-1.png`,
+  `/dir/uploads/${activityId}/images/page-2.png`,
+];
+
+const textField = (name: string, tabIndex: number, x: number) => ({
+  type: 'Draggable',
+  props: {
+    tabIndex,
+    score: 1,
+    correctAnswers: [],
+    position: { x, y: 0.1 },
+    children: {
+      type: 'TextField',
+      props: {
+        name,
+        value: '',
+        sx: { width: 180, height: 70, zoom: 1, pl: 1, pt: 1, pr: 1, pb: 1, backgroundColor: '#fff' },
+      },
+    },
+  },
+});
+
+const selectField = (name: string, tabIndex: number) => ({
+  type: 'Draggable',
+  props: {
+    tabIndex,
+    score: 1,
+    correctAnswers: [],
+    position: { x: 0.4, y: 0.25 },
+    children: {
+      type: 'FormControl',
+      props: {
+        fullWidth: true,
+        children: {
+          type: 'Select',
+          props: {
+            name,
+            value: '',
+            children: [
+              { type: 'MenuItem', props: { value: 'A', children: 'Option A' } },
+              { type: 'MenuItem', props: { value: 'B', children: 'Option B' } },
+            ],
+            sx: { width: 180, backgroundColor: '#fff' },
+          },
+        },
+      },
+    },
+  },
+});
+
+const checkboxGroup = (name: string, tabIndex: number) => ({
+  type: 'Draggable',
+  props: {
+    tabIndex,
+    score: 1,
+    correctAnswers: [],
+    position: { x: 0.1, y: 0.4 },
+    children: {
+      type: 'FormGroup',
+      props: {
+        name,
+        row: true,
+        children: [
+          {
+            type: 'FormControlLabel',
+            props: { label: 'Choice A', value: 'A', control: { type: 'Checkbox' } },
+          },
+          {
+            type: 'FormControlLabel',
+            props: { label: 'Choice B', value: 'B', control: { type: 'Checkbox' } },
+          },
+        ],
+        sx: { gap: 1, backgroundColor: '#fff' },
+      },
+    },
+  },
+});
+
+const components = [
+  [
+    textField('third-field', 3, 0.65),
+    checkboxGroup('second-field', 2),
+    selectField('first-field', 1),
+  ],
+  [textField('next-page-first-field', 4, 0.1)],
+];
+
+async function mockActivity(page: Page, role: 'student' | 'teacher') {
+  await page.route('**/api/config', (route) => route.fulfill({ json: { success: true } }));
+  await page.route('**/api/me', (route) => route.fulfill({ json: { data: { role } } }));
+  await page.route('**/api/uploads', (route) =>
+    route.fulfill({
+      json: { success: true, data: [{ dir: `uploads/${activityId}`, files: slides }] },
+    })
+  );
+  await page.route(`**/api/components/${activityId}`, (route) =>
+    route.fulfill({ json: { success: true, data: components } })
+  );
+  await page.route('**/dir/uploads/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1131"></svg>',
+    })
+  );
+}
+
+async function expectConfiguredKeyboardFlow(page: Page) {
+  const canvas = page.getByTestId('activity-canvas');
+  const firstField = canvas.locator('[role="button"][tabindex="1"]');
+  const secondField = canvas.getByRole('checkbox', { name: 'Choice A' });
+  const secondChoice = canvas.getByRole('checkbox', { name: 'Choice B' });
+  const thirdField = canvas.locator('textarea[name="third-field"]');
+  const nextPageField = canvas.locator('textarea[name="next-page-first-field"]');
+
+  await firstField.focus();
+  await expect(firstField).toBeFocused();
+
+  await page.keyboard.press('Tab');
+  await expect(secondField).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(secondChoice).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(thirdField).toBeFocused();
+
+  await page.keyboard.press('Tab');
+  await expect(page.getByText('2 of 2')).toBeVisible();
+  await expect(nextPageField).toBeFocused();
+}
+
+test('student follows configured tab order and advances to the next page', async ({ page }) => {
+  await mockActivity(page, 'student');
+  await page.goto(`/uploads/${activityId}`);
+
+  await expect(page.getByText('Student', { exact: true })).toBeVisible();
+  await expectConfiguredKeyboardFlow(page);
+});
+
+test('teacher student-preview follows configured tab order and advances to the next page', async ({ page }) => {
+  await mockActivity(page, 'teacher');
+  await page.goto(`/uploads/${activityId}`);
+
+  await page.getByRole('button', { name: 'View as student' }).click();
+  await expect(page.getByText('Student preview', { exact: true })).toBeVisible();
+  await expectConfiguredKeyboardFlow(page);
+});

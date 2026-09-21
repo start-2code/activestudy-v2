@@ -222,7 +222,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
 
         const siblingsList = get(nextValue, siblingsPath);
 
-        if (!siblingsList) {
+        if (!Array.isArray(siblingsList)) {
           set(nextValue, [...subElementPropsPath, 'value'], subElementType === 'DoubleTextField' ? ['', ''] : '');
           return;
         }
@@ -322,7 +322,7 @@ export const ToolbarElemPropsProvider = ({ children }: { children: any }) => {
       const siblingsList = getValue(siblingsPath);
       const correctAnswers = getValue([...draggableElementProps, 'correctAnswers']) || [];
 
-      if (!siblingsList) {
+      if (!Array.isArray(siblingsList)) {
         const textAreaValue = getValue(textAreaValuePath);
         if (toNormalizedString(textAreaValue) === toNormalizedString(correctAnswers)) {
           _currentScore += getValue([...draggableElementProps, 'score']) ?? 1;

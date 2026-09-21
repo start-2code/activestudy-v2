@@ -371,14 +371,14 @@ export default function TemplatePage() {
       },
       setDims,
       setZoom,
-      markChecked: async (control, controlIndex, checked) => {
-        if (selectedComponentIndex === -1) {
+      markChecked: async (control, controlIndex, checked, componentIndex) => {
+        if (componentIndex === -1) {
           return;
         }
 
         const correctAnswersObj: { [key: string]: boolean } = {};
 
-        const draggableElementProps = [selectedSlideIndex, selectedComponentIndex, 'props'];
+        const draggableElementProps = [selectedSlideIndex, componentIndex, 'props'];
         const groupElementProps = [...draggableElementProps, 'children', 'props'];
         const siblingsPath = [...groupElementProps, 'children'];
 
@@ -629,6 +629,7 @@ export default function TemplatePage() {
             {slides?.length ? (
               <Box
                 ref={canvasRef}
+                data-testid="activity-canvas"
                 display="inline-flex"
                 onKeyDownCapture={handleStudentTab}
                 sx={{
@@ -795,7 +796,7 @@ export default function TemplatePage() {
                   />
                 </Grid>
 
-                {getComponents(controlsListPath) ? (
+                {Array.isArray(getComponents(controlsListPath)) ? (
                   <>
                     <Grid xs={6}>
                       <AppTextField
@@ -832,7 +833,7 @@ export default function TemplatePage() {
                 {/*  />*/}
                 {/*</Grid>*/}
 
-                {getComponents(controlsListPath) ? (
+                {Array.isArray(getComponents(controlsListPath)) ? (
                   <>
                     <Grid xs={12}>
                       <Divider />

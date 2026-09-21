@@ -15,32 +15,42 @@ import reportWebVitals from './reportWebVitals';
 const theme = createTheme();
 const ClerkProviderWithProxy = ClerkProvider as React.ComponentType<any>;
 
-fetch('/api/auth-config')
-  .then((response) => response.json())
-  .then(({ publishableKey }) => {
-    if (!publishableKey) throw new Error('Clerk publishable key is not configured');
-    ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-      <React.StrictMode>
-        <ClerkProviderWithProxy
-          publishableKey={publishableKey}
-          proxyUrl={process.env.NODE_ENV === 'production' ? '/api/__clerk' : undefined}
-        >
-          <BrowserRouter>
-            <ConfigProvider>
-              <PageNameProvider>
-                <ToolbarElemPropsProvider>
-                  <ThemeProvider theme={theme}>
-                    <CssBaseline enableColorScheme />
-                    <App />
-                  </ThemeProvider>
-                </ToolbarElemPropsProvider>
-              </PageNameProvider>
-            </ConfigProvider>
-          </BrowserRouter>
-        </ClerkProviderWithProxy>
-      </React.StrictMode>
-    );
-  });
+const app = (
+  <BrowserRouter>
+    <ConfigProvider>
+      <PageNameProvider>
+        <ToolbarElemPropsProvider>
+          <ThemeProvider theme={theme}>
+            <CssBaseline enableColorScheme />
+            <App />
+          </ThemeProvider>
+        </ToolbarElemPropsProvider>
+      </PageNameProvider>
+    </ConfigProvider>
+  </BrowserRouter>
+);
+
+const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
+
+if (process.env.REACT_APP_E2E_TEST === 'true') {
+  root.render(<React.StrictMode>{app}</React.StrictMode>);
+} else {
+  fetch('/api/auth-config')
+    .then((response) => response.json())
+    .then(({ publishableKey }) => {
+      if (!publishableKey) throw new Error('Clerk publishable key is not configured');
+      root.render(
+        <React.StrictMode>
+          <ClerkProviderWithProxy
+            publishableKey={publishableKey}
+            proxyUrl={process.env.NODE_ENV === 'production' ? '/api/__clerk' : undefined}
+          >
+            {app}
+          </ClerkProviderWithProxy>
+        </React.StrictMode>
+      );
+    });
+}
 
 // If you want to start measuring performance in your app, pass a function
 // to log results (for example: reportWebVitals(console.log))

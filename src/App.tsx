@@ -10,9 +10,8 @@ import routes from './routes';
 
 const defaultPage = <ErrorPage />;
 
-function App() {
+function AppRoutes() {
   const config = useConfig();
-  const { isLoaded, isSignedIn } = useAuth();
 
   useEffect(() => {
     function handleKeyDown(e: any) {
@@ -25,18 +24,6 @@ function App() {
 
     window?.document?.querySelector?.('html')?.addEventListener('keydown', handleKeyDown);
   }, []);
-
-  if (!isLoaded) return null;
-
-  if (!isSignedIn) {
-    return (
-      <Routes>
-        <Route path="/sign-up/*" element={<SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />} />
-        <Route path="/sign-in/*" element={<SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" />} />
-        <Route path="*" element={<Navigate to="/sign-in" replace />} />
-      </Routes>
-    );
-  }
 
   return (
     <RoleProvider>
@@ -51,6 +38,28 @@ function App() {
       </AppFrame>
     </RoleProvider>
   );
+}
+
+function ClerkApp() {
+  const { isLoaded, isSignedIn } = useAuth();
+
+  if (!isLoaded) return null;
+
+  if (!isSignedIn) {
+    return (
+      <Routes>
+        <Route path="/sign-up/*" element={<SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />} />
+        <Route path="/sign-in/*" element={<SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" />} />
+        <Route path="*" element={<Navigate to="/sign-in" replace />} />
+      </Routes>
+    );
+  }
+
+  return <AppRoutes />;
+}
+
+function App() {
+  return process.env.REACT_APP_E2E_TEST === 'true' ? <AppRoutes /> : <ClerkApp />;
 }
 
 export default App;

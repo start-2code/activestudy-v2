@@ -15,7 +15,7 @@ XDG_CONFIG_HOME = "$REPL_HOME/.config"
 
 [nix]
 channel = "stable-22_11"
-packages = ["poppler_utils"]
+packages = ["poppler_utils", "atk", "at-spi2-atk", "cups", "dbus", "libdrm", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXext", "xorg.libXfixes", "xorg.libXrandr", "xorg.libxcb", "libxkbcommon", "gtk3", "pango", "cairo", "alsa-lib", "nss", "nspr", "mesa"]
 
 [deployment]
 build = ["npm", "run", "build"]

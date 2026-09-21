@@ -184,7 +184,7 @@ interface GetComponentMappingProps {
   setTextValue?: (index: number, value: any) => void;
   setZoom?: (index: number, zoom: number) => void;
   setDims?: (index: number, { width, height }: { width: number | 'auto'; height: number | 'auto' }) => void;
-  markChecked?: (control: ControlObject, controlIndex: number, checked: boolean) => void;
+  markChecked?: (control: ControlObject, controlIndex: number, checked: boolean, componentIndex: number) => void;
   openModal?: () => void;
 }
 
@@ -231,7 +231,7 @@ export const getComponentMapping = ({
     }, [children, siblingsPath]);
 
     const isCorrect = useMemo(() => {
-      if (!siblingsList) {
+      if (!Array.isArray(siblingsList)) {
         const textAreaValue = get(children, ['props', 'value']);
 
         return toNormalizedString(textAreaValue) === toNormalizedString(correctAnswers);
@@ -426,12 +426,14 @@ export const getComponentMapping = ({
     );
   },
   FormControlLabel: ({ elemIndex, tabIndex, propKey, propIndex, _type, control, ...props }: any) => {
+    const { role } = useRole();
+
     return (
       <FormControlLabel
         key={propKey}
         {...props}
-        onFocus={(e) => setSelectedComponentIndex?.(elemIndex)}
-        onChange={(e: any) => markChecked?.(control, propIndex, !!e?.target?.checked)}
+        onFocus={() => role === 'teacher' && setSelectedComponentIndex?.(elemIndex)}
+        onChange={(e: any) => markChecked?.(control, propIndex, !!e?.target?.checked, elemIndex)}
         control={<Control control={control} disabled={renderType === 'mini'} tabIndex={tabIndex} />}
       />
     );
@@ -447,6 +449,7 @@ export const getComponentMapping = ({
     children,
     ...props
   }: any) => {
+    const { role } = useRole();
     const mappedChildren = useMemo(
       () => mapPropsToChildren(children, { elemIndex, tabIndex }),
       [children, elemIndex, tabIndex]
@@ -460,8 +463,8 @@ export const getComponentMapping = ({
         className={clsx(className)}
         sx={{ backgroundColor, pl, pr, pt, pb, ...sx }}
         {...props}
-        tabIndex={tabIndex}
-        onFocus={(e) => setSelectedComponentIndex?.(elemIndex)}
+        SelectDisplayProps={{ tabIndex }}
+        onFocus={() => role === 'teacher' && setSelectedComponentIndex?.(elemIndex)}
         onChange={(e: any) => setTextValue?.(elemIndex, e.target.value)}
       >
         {mappedChildren}
@@ -498,6 +501,7 @@ export const getComponentMapping = ({
     sx: { backgroundColor, pl, pr, pt, pb, ...sx },
     ...props
   }: any) => {
+    const { role } = useRole();
     const inputProps = useMemo(() => {
       return { sx: { width: '100%', height: '100% !important' }, tabIndex };
     }, [tabIndex]);
@@ -524,7 +528,7 @@ export const getComponentMapping = ({
         InputProps={InputProps}
         sx={finalSx}
         {...props}
-        onFocus={(e) => setSelectedComponentIndex?.(elemIndex)}
+        onFocus={() => role === 'teacher' && setSelectedComponentIndex?.(elemIndex)}
         onChange={(e: any) => {
           setTextValue?.(elemIndex, e.target.value);
         }}
@@ -542,6 +546,7 @@ export const getComponentMapping = ({
     value,
     ...props
   }: any) => {
+    const { role } = useRole();
     const ref = useRef<any>();
     const [inputValues, setInputValues] = useState<string[]>(value);
 
@@ -590,7 +595,7 @@ export const getComponentMapping = ({
             InputProps={InputProps}
             sx={textFieldXs}
             value={inputValues[item] || ''}
-            onFocus={(e) => setSelectedComponentIndex?.(elemIndex)}
+            onFocus={() => role === 'teacher' && setSelectedComponentIndex?.(elemIndex)}
             onChange={(e: any) => {
               setInputValues((prevInputValues) => {
                 const nextInputValues = [...prevInputValues];
