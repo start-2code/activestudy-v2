@@ -1,10 +1,7 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page, Request, test } from '@playwright/test';
 
 const activityId = 'keyboard-navigation-regression';
-const slides = [
-  `/dir/uploads/${activityId}/images/page-1.png`,
-  `/dir/uploads/${activityId}/images/page-2.png`,
-];
+const slides = [`/dir/uploads/${activityId}/images/page-1.png`, `/dir/uploads/${activityId}/images/page-2.png`];
 
 const textField = (name: string, tabIndex: number, x: number) => ({
   type: 'Draggable',
@@ -81,15 +78,16 @@ const checkboxGroup = (name: string, tabIndex: number) => ({
 });
 
 const components = [
-  [
-    textField('third-field', 3, 0.65),
-    checkboxGroup('second-field', 2),
-    selectField('first-field', 1),
-  ],
+  [textField('third-field', 3, 0.65), checkboxGroup('second-field', 2), selectField('first-field', 1)],
   [textField('next-page-first-field', 4, 0.1)],
 ];
 
+const componentName = (component: any) =>
+  component.props.children.props.name || component.props.children.props.children?.props?.name;
+
 async function mockActivity(page: Page, role: 'student' | 'teacher') {
+  let persistedComponents = structuredClone(components);
+
   await page.route('**/api/config', (route) => route.fulfill({ json: { success: true } }));
   await page.route('**/api/me', (route) => route.fulfill({ json: { data: { role } } }));
   await page.route('**/api/uploads', (route) =>
@@ -97,15 +95,23 @@ async function mockActivity(page: Page, role: 'student' | 'teacher') {
       json: { success: true, data: [{ dir: `uploads/${activityId}`, files: slides }] },
     })
   );
-  await page.route(`**/api/components/${activityId}`, (route) =>
-    route.fulfill({ json: { success: true, data: components } })
-  );
+  await page.route(`**/api/components/${activityId}`, async (route) => {
+    if (route.request().method() === 'POST') {
+      persistedComponents = route.request().postDataJSON();
+      await route.fulfill({ json: { success: true, data: persistedComponents } });
+      return;
+    }
+
+    await route.fulfill({ json: { success: true, data: persistedComponents } });
+  });
   await page.route('**/dir/uploads/**', (route) =>
     route.fulfill({
       contentType: 'image/svg+xml',
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1131"></svg>',
     })
   );
+
+  return () => persistedComponents;
 }
 
 async function expectConfiguredKeyboardFlow(page: Page) {
@@ -153,4 +159,72 @@ test('teacher student-preview follows configured tab order and wraps across page
   await page.getByRole('button', { name: 'View as student' }).click();
   await expect(page.getByText('Student preview', { exact: true })).toBeVisible();
   await expectConfiguredKeyboardFlow(page);
+});
+
+test('teacher tab-order edits are saved and survive a reload', async ({ page }) => {
+  const getPersistedComponents = await mockActivity(page, 'teacher');
+  await page.goto(`/uploads/${activityId}`);
+
+  await expect(page.getByText('Teacher', { exact: true })).toBeVisible();
+  const teacherCanvas = page.getByTestId('activity-canvas');
+  const teacherText = teacherCanvas.locator('textarea[name="third-field"]');
+  await expect(teacherText).toBeVisible();
+  await page.waitForTimeout(1100);
+
+  await teacherText.dblclick();
+  const tabOrder = page.getByLabel('Tab order');
+  await tabOrder.fill('1');
+  await expect(tabOrder).toHaveValue('1');
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+
+  await teacherCanvas.getByRole('checkbox', { name: 'Choice A' }).dblclick();
+  await tabOrder.fill('2');
+  await expect(tabOrder).toHaveValue('2');
+
+  const saveRequest = page.waitForRequest(
+    (request: Request) =>
+      request.method() === 'POST' && new URL(request.url()).pathname === `/api/components/${activityId}`
+  );
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await saveRequest;
+
+  await expect
+    .poll(() =>
+      getPersistedComponents()
+        .flat()
+        .map((component: any) => [componentName(component), component.props.tabIndex])
+    )
+    .toEqual([
+      ['third-field', 1],
+      ['second-field', 2],
+      ['first-field', 3],
+      ['next-page-first-field', 4],
+    ]);
+
+  await page.reload();
+  await expect(page.getByTestId('activity-canvas').locator('textarea[name="third-field"]')).toBeVisible();
+  await page
+    .locator('button')
+    .filter({ has: page.locator('[data-testid="ChevronLeftIcon"]') })
+    .last()
+    .click();
+  await page.getByRole('button', { name: 'View as student' }).click();
+
+  const canvas = page.getByTestId('activity-canvas');
+  const text = canvas.locator('textarea[name="third-field"]');
+  const firstCheckbox = canvas.getByRole('checkbox', { name: 'Choice A' });
+  const secondCheckbox = canvas.getByRole('checkbox', { name: 'Choice B' });
+  const select = canvas.locator('[role="button"][tabindex="3"]');
+  const nextPageField = canvas.locator('textarea[name="next-page-first-field"]');
+
+  await text.focus();
+  await page.keyboard.press('Tab');
+  await expect(firstCheckbox).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(secondCheckbox).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(select).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByText('2 of 2')).toBeVisible();
+  await expect(nextPageField).toBeFocused();
 });
