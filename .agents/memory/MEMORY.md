@@ -1,0 +1,1 @@
+- [CRA test-build cache isolation](cra-test-build-cache.md) — test-only React builds can contaminate the normal preview when concurrent dev servers share webpack cache.

@@ -2,7 +2,7 @@ import { useClerk } from '@clerk/react';
 import HomeIcon from '@mui/icons-material/Home';
 import { AppBar, Box, Button, Chip, Container, IconButton, Toolbar } from '@mui/material';
 import Grid from '@mui/material/Unstable_Grid2';
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 
 import usePageName from '../../hooks/usePageName';
@@ -15,10 +15,31 @@ interface Props {
 
 function SignOutButton() {
   const { signOut } = useClerk();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState(false);
+
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+    setSignOutError(false);
+
+    try {
+      await signOut();
+    } catch (error) {
+      console.error('Unable to sign out', error);
+      setSignOutError(true);
+      setIsSigningOut(false);
+    }
+  };
 
   return (
-    <Button color="inherit" onClick={() => signOut({ redirectUrl: '/sign-in' })}>
-      Sign out
+    <Button
+      type="button"
+      color="inherit"
+      onClick={handleSignOut}
+      disabled={isSigningOut}
+      aria-label={signOutError ? 'Sign out failed. Try again' : 'Sign out'}
+    >
+      {isSigningOut ? 'Signing out…' : signOutError ? 'Try sign out again' : 'Sign out'}
     </Button>
   );
 }
